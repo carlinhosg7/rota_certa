@@ -836,7 +836,8 @@ export function sugerirRota(
   municipios: MunicipioGeo[],
   nomesReferencias: NomeReferencia[] = [],
   limiteCidades = 8,
-  raioMaxKm = 250
+  raioMaxKm = 250,
+  resumoPreCalculado: ClienteResumo[] | null = null
 ): CidadeRota[] {
   const rep = cleanCode(representante);
   const baseKey = norm(cidadeBase).includes(" - ")
@@ -854,12 +855,12 @@ export function sugerirRota(
   }
 
   const carteiraRep = carteira.filter((c) => c.rep === rep);
-  if (!carteiraRep.length) return [];
+  if (!carteiraRep.length && !resumoPreCalculado?.length) return [];
 
   // A Venda Mais+ usa exatamente o mesmo universo de clientes da tabela.
   // Assim, a quantidade exibida no cartão da cidade sempre corresponde
   // aos clientes que poderão ser exibidos ao clicar nessa cidade.
-  const resumo = resumirClientes(carteiraRep, vendas, nomesReferencias);
+  const resumo = resumoPreCalculado ?? resumirClientes(carteiraRep, vendas, nomesReferencias);
 
   const porCidade = new Map<
     string,

@@ -157,6 +157,48 @@ export async function GET(req: NextRequest) {
         perfil: perfilInicial,
       });
     }
+    // Fase 3: preview LOCAL somente, depois da autenticacao e verificacao oficial de escopo.
+    if (process.env.KIDY_SI_CACHE_PREVIEW === "1") {
+      const supCache = req.nextUrl.searchParams.get("supervisor") || "";
+      const repCache = req.nextUrl.searchParams.get("representante") || "";
+      const mapaCacheOficial = await carregarMapaRepresentantes();
+      const cadastroCache = [...mapaCacheOficial.cadastro.values()].filter(r =>
+        r.ativo &&
+        (repsEscopo === null || repsEscopo.includes(String(r.codigo_rep))) &&
+        (supsEscopo === null || supsEscopo.has(String(r.codigo_supervisor ?? ""))) &&
+        (!ehRepresentante || String(r.codigo_rep) === repOficialSessao)
+      );
+      const selecionadoCache = cadastroCache.find(r =>
+        String(r.codigo_rep) === repCache && String(r.codigo_supervisor) === supCache
+      );
+      if (!selecionadoCache) {
+        return NextResponse.json({erro:"Representante fora da regional ou do seu acesso"},{status:403});
+      }
+      const { lerMapaCachePreview } = await import("@/lib/kidy-si-cache-leitura");
+      let cache = null;
+      try {
+        cache = await lerMapaCachePreview(repCache, supCache);
+      } catch (erro) {
+        console.error("[SI CACHE] Mapa nao disponivel; usando fonte original:", erro);
+      }
+      if (cache) {
+        const { montarMapaCachePreview } = await import("@/lib/kidy-si-mapa-resposta");
+        const supervisores = [...new Set(cadastroCache.map(r=>r.codigo_supervisor).filter((s): s is string => Boolean(s)))].sort().map(codigo=>({
+          codigo, nome:MAPA_SUPERVISORES[codigo] || codigo,
+          label:MAPA_SUPERVISORES[codigo] ? `${codigo} - ${MAPA_SUPERVISORES[codigo]}` : codigo,
+        }));
+        const representantes = cadastroCache.filter(r=>r.codigo_supervisor===supCache).map(r=>r.codigo_rep).sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true}));
+        const raioParam = Number(req.nextUrl.searchParams.get("raio") || "120");
+        const raio = Number.isFinite(raioParam) && raioParam>0 ? raioParam:120;
+        return NextResponse.json(montarMapaCachePreview({
+          rep:repCache, cidade:req.nextUrl.searchParams.get("cidade") || "",
+          clientesCidade:req.nextUrl.searchParams.get("clientesCidade") || "",
+          raio, perfil:perfilSessao, supervisores, representantes,
+          resumo:cache.clientes, municipios:cache.municipios,
+        }));
+      }
+      console.warn(`[SI CACHE] Representante ${repCache} sem resumo materializado; consulta original preservada.`);
+    }
     const { carteira, vendas, municipios, nomesReferencias } = await getData();
 
     const perfil = String(u.perfil || "").toUpperCase();

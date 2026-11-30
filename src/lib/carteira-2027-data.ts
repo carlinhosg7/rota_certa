@@ -503,6 +503,14 @@ let carregamentoSupabase:
   | undefined;
 
 export async function carregarCarteira2027(): Promise<ResultadoCarteira2027> {
+  if (process.env.KIDY_SI_CACHE_PREVIEW === "1") {
+    try {
+      const { lerCarteiraCachePreview } = await import("./kidy-si-cache-leitura");
+      return await lerCarteiraCachePreview();
+    } catch (erro) {
+      console.error("[SI CACHE] Carteira nao disponivel; usando fonte oficial:", erro);
+    }
+  }
   const agora = Date.now();
 
   if (cacheSupabase && cacheSupabase.expira > agora) {

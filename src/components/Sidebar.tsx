@@ -58,6 +58,7 @@ export default function Sidebar({ nome, perfil, usuario }: Props) {
 
   const itens = [
     { titulo: "Mapa de Oportunidades", href: "/venda-mais#planejamento", rota: "/venda-mais" },
+    { titulo: "Mapeamento Comercial", href: "/mapeamento", rota: "/mapeamento" },
     { titulo: "Metas", href: "/metas", rota: "/metas" },
     { titulo: "Campanhas Representantes", href: "/campanha", rota: "/campanha" },
     { titulo: "Campanhas de Clientes", href: "/campanhas-clientes", rota: "/campanhas-clientes" },
@@ -66,7 +67,8 @@ export default function Sidebar({ nome, perfil, usuario }: Props) {
     { titulo: "Gestão de Atendimentos", href: "/gestao-atendimentos", rota: "/gestao-atendimentos" },
     { titulo: "Gestão de Carteira 2027", href: "/carteira", rota: "/carteira" },
     { titulo: "Carteira 02 por Representante", href: "/carteira/por-representante", rota: "/carteira/por-representante" }
-  ];
+  ].filter(item => item.rota !== "/mapeamento" ||
+    ["ADMIN", "ADMINISTRADOR", "DIRETOR"].includes(perfil.trim().toUpperCase()));
   const ehRepresentante =
     ["REPRESENTANTE", "REP"].includes(perfil.trim().toUpperCase());
 
@@ -88,7 +90,7 @@ export default function Sidebar({ nome, perfil, usuario }: Props) {
   const itensVisiveis = ehRepresentante
     ? itens.filter(item =>
         (menusRepresentante.has(item.titulo) &&
-         !(ehPreposto && item.titulo === "Campanhas Representantes")) ||
+         !(ehPreposto && (item.titulo === "Campanhas Representantes" || item.titulo === "Mapeamento Comercial"))) ||
         (ehDemoRep && item.rota === "/venda-mais")
       )
     : itens;

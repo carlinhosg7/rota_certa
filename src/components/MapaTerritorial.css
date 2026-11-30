@@ -1,0 +1,12 @@
+.km-leaflet-conteudo{position:relative;width:100%;height:clamp(460px,47vw,650px);min-height:460px}
+.km-leaflet-mapa{height:100%;width:100%;background:#eaf1f4;z-index:0}
+.km-leaflet-mapa .leaflet-control-container{font-size:12px}
+.km-leaflet-mapa .leaflet-container{font-family:inherit}
+.km-leaflet-conteudo .leaflet-pane{z-index:400}
+.km-leaflet-conteudo .leaflet-top,.km-leaflet-conteudo .leaflet-bottom{z-index:410}
+.km-geo-nota{position:absolute;top:12px;left:60px;right:12px;max-width:max-content;pointer-events:none;z-index:420;background:#fffef2eb;border:1px solid #e6e9e9;box-shadow:0 2px 7px #13263310;border-radius:7px;padding:7px 10px;font-size:11px;font-weight:700;color:#375269}
+.km-geo-erro{position:absolute;left:12px;right:12px;top:40%;z-index:430;background:#fff4ee;color:#9a3412;padding:15px;border:1px solid #fed7aa;border-radius:8px}
+.km-mapa-wrap .km-mapa-faixa{display:none}
+.km-mapa-wrap .km-zoom{display:none}
+.km-mapa-wrap .km-legenda{z-index:450;pointer-events:auto}
+@media(max-width:540px){.km-leaflet-conteudo{height:420px;min-height:420px}.km-geo-nota{font-size:10px;right:10px}}

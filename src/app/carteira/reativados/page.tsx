@@ -85,7 +85,7 @@ export default async function Reativados({searchParams}:{searchParams:Promise<{s
     const {data, error} = await supabase
       .from("kidy_reativacao_eventos")
       .select("codigo_cliente,codigo_representante,codigo_supervisor,data_compra,numero_pedido,confirmado")
-      .eq("competencia", "2026-11-01")
+      .gte("competencia", "2026-11-01").lte("competencia", "2027-04-01")
       .order("codigo_cliente")
       .order("codigo_representante")
       .range(offset, offset + 999);
@@ -125,7 +125,7 @@ export default async function Reativados({searchParams}:{searchParams:Promise<{s
           marginBottom:20
         }}>
           <h2 style={{fontSize:18,marginBottom:8}}>
-            Pedidos detectados — Novembro/2026
+            Pedidos detectados — Campanha 2027
           </h2>
           <p style={{fontSize:13,color:"#64748b"}}>
             {detectadosVisiveis.length} clientes com pedidos.

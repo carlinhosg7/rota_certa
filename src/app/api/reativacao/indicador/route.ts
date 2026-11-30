@@ -53,7 +53,7 @@ export async function GET(req:NextRequest){
     const {data, error} = await supabase
       .from("kidy_reativacao_eventos")
       .select("codigo_cliente,codigo_representante,codigo_supervisor,confirmado")
-      .eq("competencia", "2026-11-01")
+      .gte("competencia", "2026-11-01").lte("competencia", "2027-04-01")
       .order("codigo_cliente")
       .order("codigo_representante")
       .range(offset, offset + 999);
@@ -66,24 +66,16 @@ export async function GET(req:NextRequest){
     if (offset >= 19000) throw Error("Limite de eventos atingido");
   }
 
-  const elegiveisPorCodigo = new Map(
-    elegiveis.map(x => [codigo(x.codigo_cliente), x])
-  );
-
+  const elegiveisPorCodigo = new Map(linhas.map(x => [codigo(x.codigo_cliente), x]));
   const eventosVisiveis = eventos.filter(e => {
-    const cliente = elegiveisPorCodigo.get(codigo(e.codigo_cliente));
-    if (!cliente) return false;
-
-    const reps = codigos(cliente.representantes);
-    const sups = codigos(cliente.supervisores);
-
-    return reps.includes(codigo(e.codigo_representante)) &&
-      sups.includes(codigo(e.codigo_supervisor)) &&
-      (!rep || codigo(e.codigo_representante) === rep) &&
-      (!sup || codigo(e.codigo_supervisor) === sup) &&
-      (!grupo.length || grupo.includes(codigo(e.codigo_supervisor)));
+    if (!elegiveisPorCodigo.has(codigo(e.codigo_cliente))) return false;
+    const r = codigo(e.codigo_representante), s = codigo(e.codigo_supervisor);
+    return (permitidos === null || permitidos.includes(r)) &&
+      (regionais === null || regionais.has(s)) &&
+      (!rep || r === rep) && (!sup || s === sup) &&
+      (!grupo.length || grupo.includes(s));
   });
-
+  const totalElegiveis = new Set([...elegiveis.map(x => codigo(x.codigo_cliente)), ...eventosVisiveis.map(e => codigo(e.codigo_cliente))]).size;
   const detectados = new Set(
     eventosVisiveis.map(e => codigo(e.codigo_cliente))
   ).size;
@@ -108,7 +100,7 @@ export async function GET(req:NextRequest){
   const reativados = elegiveis.filter(x => x.reativado).length;
 
   return NextResponse.json({disponivel:true,competencia:"2026-10-01",referencia:"2026-10-27",
-   elegiveis:elegiveis.length,reativados,detectados,confirmados,competenciaValidada,percentualDetectado:elegiveis.length?100*detectados/elegiveis.length:null,percentual:elegiveis.length?reativados*100/elegiveis.length:null,
+   elegiveis:totalElegiveis,reativados,detectados,confirmados,competenciaValidada,percentualDetectado:totalElegiveis?100*detectados/totalElegiveis:null,percentual:totalElegiveis?reativados*100/totalElegiveis:null,
    aviso:"Acompanhamento provisório desde 27/10/2026; reativação detectada por mudança de carteira, sem homologação."});
  }catch(e){console.error("[REATIVACAO INDICADOR]",e);return NextResponse.json({erro:"Indicador indisponível"},{status:500});}
 }

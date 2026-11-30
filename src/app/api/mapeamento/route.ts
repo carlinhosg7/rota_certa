@@ -28,7 +28,7 @@ export async function GET(req:NextRequest) {
   const token=(await cookies()).get('kidy_session')?.value;
   const u=token?await medir("AUTENTICACAO",()=>validarToken(token)):null;
   if(!u)return NextResponse.json({erro:'Não autenticado'},{status:401});
-  if(!['ADMIN','ADMINISTRADOR','DIRETOR'].includes(String(u.perfil||'').trim().toUpperCase()))return NextResponse.json({erro:'Acesso restrito a administradores e diretores'},{status:403});
+  if(!acessoGlobal(u))return NextResponse.json({erro:'Acesso restrito a usuarios autorizados'},{status:403});
   // O cache agregado nao permite isolar clientes individualmente designados a prepostos.
   // Negar em vez de revelar indicadores de toda a carteira do titular.
   const perfil=String(u.perfil||'').toUpperCase();

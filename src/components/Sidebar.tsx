@@ -68,7 +68,17 @@ export default function Sidebar({ nome, perfil, usuario }: Props) {
     { titulo: "Gestão de Carteira 2027", href: "/carteira", rota: "/carteira" },
     { titulo: "Carteira 02 por Representante", href: "/carteira/por-representante", rota: "/carteira/por-representante" }
   ].filter(item => item.rota !== "/mapeamento" ||
-    ["ADMIN", "ADMINISTRADOR", "DIRETOR"].includes(perfil.trim().toUpperCase()));
+    (
+      ["ADMIN", "ADMINISTRADOR", "DIRETOR"].includes(perfil.trim().toUpperCase()) ||
+      (
+        perfil.trim().toUpperCase() === "GERENTE" &&
+        [
+          "MAURICIO",
+          "MAURICIO.LALUCE",
+          "MAURICIO.LALUCE@KIDY.COM.BR"
+        ].includes(String(usuario || "").trim().toUpperCase())
+      )
+    ));
   const ehRepresentante =
     ["REPRESENTANTE", "REP"].includes(perfil.trim().toUpperCase());
 

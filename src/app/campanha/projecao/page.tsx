@@ -19,6 +19,7 @@ type Resultado = { criterio: string; observacao: string; resumo: { representante
   representantes: Rep[]; erro?: string };
 
 export default function ProjecaoCampanha() {
+  const [ordemTotal, setOrdemTotal] = useState<"desc" | "asc">("desc");
   const [competencia, setCompetencia] = useState("2026-11-01");
   const [supervisor, setSupervisor] = useState("");
   const [representante, setRepresentante] = useState("");
@@ -93,7 +94,24 @@ export default function ProjecaoCampanha() {
         <p style={{ color: "#67788a" }}>Soma das projeções individuais dos representantes autorizados e selecionados. O teto de 140 pontos é por representante, não por supervisor.</p>
         <div style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 620, fontSize: 13 }}>
-            <thead><tr>{["Supervisor", "Representantes", "Com meta", "Pontos projetados (soma)", "Média por representante com meta"].map(c => <th key={c} style={{ ...cell, background: "#193d5b", color: "white" }}>{c}</th>)}</tr></thead>
+            <thead><tr>{["Supervisor", "Representantes", "Com meta", "Pontos projetados (soma)", "Média por representante com meta"].map(c => <th key={c} style={{ ...cell, background: "#193d5b", color: "white" }}>{c === "Total / 140" ? (
+    <button
+        type="button"
+        onClick={() => setOrdemTotal(v => v === "desc" ? "asc" : "desc")}
+        title="Alternar ordem da pontuacao"
+        style={{
+            background: "transparent",
+            border: 0,
+            color: "white",
+            fontWeight: 700,
+            cursor: "pointer",
+            padding: 0,
+            whiteSpace: "nowrap"
+        }}
+    >
+        {c} {ordemTotal === "desc" ? "\u25BC" : "\u25B2"}
+    </button>
+) : c}</th>)}</tr></thead>
             <tbody>{consolidadoSupervisores.map(g => <tr key={g.codigo}>
               <td style={cell}>{g.codigo}</td><td style={cell}>{g.representantes}</td><td style={cell}>{g.comMeta}</td>
               <td style={{ ...cell, fontWeight: 700 }}>{f.format(g.pontos)} pts</td>
@@ -113,8 +131,29 @@ export default function ProjecaoCampanha() {
         <h2 style={{ fontSize: 18 }}>Detalhamento comercial</h2>
         <p style={{ color: "#67788a" }}>PRODUCAO até 60 · FATURAMENTO até 60 · KIDEX até 20 pontos, cada um calculado individualmente. Sem metas ou realizados, a projeção daquele indicador fica pendente.</p>
         <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 1050, fontSize: 13 }}>
-          <thead><tr>{["Supervisor", "Código", "Representante", "Produção", "Faturamento", "Kidex", "Total / 140", "Indicadores"].map(c => <th key={c} style={{ ...cell, background: "#193d5b", color: "white" }}>{c}</th>)}</tr></thead>
-          <tbody>{representantes.map(rep => <tr key={rep.codigo}>
+          <thead><tr>{["Supervisor", "Código", "Representante", "Produção", "Faturamento", "Kidex", "Total / 140", "Indicadores"].map(c => <th key={c} style={{ ...cell, background: "#193d5b", color: "white" }}>{c === "Total / 140" ? (
+    <button
+        type="button"
+        onClick={() => setOrdemTotal(v => v === "desc" ? "asc" : "desc")}
+        title="Alternar ordem da pontuacao"
+        style={{
+            background: "transparent",
+            border: 0,
+            color: "white",
+            fontWeight: 700,
+            cursor: "pointer",
+            padding: 0,
+            whiteSpace: "nowrap"
+        }}
+    >
+        {c} {ordemTotal === "desc" ? "\u25BC" : "\u25B2"}
+    </button>
+) : c}</th>)}</tr></thead>
+          <tbody>{[...representantes].sort((a,b) =>
+    ordemTotal === "desc"
+        ? b.pontosProjetados - a.pontosProjetados
+        : a.pontosProjetados - b.pontosProjetados
+).map(rep => <tr key={rep.codigo}>
             <td style={cell}>{rep.supervisor}</td><td style={cell}>{rep.codigo}</td><td style={cell}>{rep.nome}</td>
             {rep.indicadores.map(i => <td key={i.chave} style={cell} title={`Meta ${i.meta === null ? "ausente" : dinheiro.format(i.meta)}; realizado ${i.realizado === null ? "ausente" : dinheiro.format(i.realizado)}; atingimento ${i.atingimento === null ? "indisponível" : f.format(i.atingimento) + "%"}`}>
               {i.pontosProjetados === null ? "—" : f.format(i.pontosProjetados)} <small>/ {i.teto}</small>

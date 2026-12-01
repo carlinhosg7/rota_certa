@@ -9,6 +9,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CAMPANHA = "CONQUISTE_AMOSTRA_2027";
+const SUPERVISORES_EXCLUIDOS = new Set([
+  "9900", "9901", "9920", "9921", "9922", "9923"
+]);
 const MESES = ["2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01", "2027-04-01"];
 const MODALIDADES = [
   { chave: "PRODUCAO", origem: "ENTRADA", modalidade: "PRODUCAO", limite: 60 },
@@ -76,7 +79,16 @@ export async function GET(req: NextRequest) {
       if (!chaveModalidade) continue;
       const rep = normalizarRepresentante(codigo(linha.codigo_representante), mapa).codigo;
       const oficial = mapa.cadastro.get(rep);
-      const supervisor = codigo(oficial?.codigo_supervisor || linha.codigo_supervisor);
+      const supervisor = codigo(
+        oficial?.codigo_supervisor || linha.codigo_supervisor
+      );
+
+      // Somente representantes ativos com regional oficial.
+      if (!oficial?.ativo) continue;
+
+      if (!/^\d+$/.test(supervisor)) continue;
+
+      if (SUPERVISORES_EXCLUIDOS.has(supervisor)) continue;
       if (!global) {
         // Sem cadastro oficial ativo não há atribuição segura de escopo.
         if (!oficial?.ativo || !permitidosSet.has(rep)) continue;

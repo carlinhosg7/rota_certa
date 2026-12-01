@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import styles from "./campanha.module.css";
+import PainelDesempenho from "./PainelDesempenho";
 
 type Indicador = {
   chave: string; titulo: string; pontos: number; representantes: number;
@@ -142,9 +143,9 @@ function Caixa({ nome, pontos, maximo, homologado, previa = false, geral = false
 }
 
 export default function CampanhaClient({
-  podeVerPainelGerencial
-}: {
+  podeVerPainelGerencial, podeVerDesempenho }: {
   podeVerPainelGerencial: boolean;
+  podeVerDesempenho: boolean;
 }) {
   const [supervisor, setSupervisor] = useState("");
   const [representante, setRepresentante] = useState("");
@@ -277,6 +278,7 @@ export default function CampanhaClient({
   const mesesComMetas = MESES.filter(m => dados[m.chave]?.indicadores.some(i=>i.representantes>0)).length;
 
   return <div className={styles.layout}>
+    {podeVerDesempenho && <PainelDesempenho />}
     <nav aria-label="Acesso à projeção individual" style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <a href="/campanha/projecao" style={{ display: "inline-block", padding: "10px 16px", borderRadius: 9, background: "#173d5d", color: "#fff", textDecoration: "none", fontWeight: 700 }}>Pontuação por representante e supervisor</a>
       <span style={{ fontSize: 12, color: "#697b8f" }}>Projeção comercial · não homologada</span>

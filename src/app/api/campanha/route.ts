@@ -11,6 +11,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CAMPANHA = "CONQUISTE_AMOSTRA_2027";
+const SUPERVISORES_EXCLUIDOS = new Set([
+  "9900", "9901", "9920", "9921", "9922", "9923"
+]);
 const cod = (v: unknown) => String(v ?? "").trim().replace(/\.0+$/, "");
 const competenciaValida = (v: string) => /^2026-11-01$|^2026-12-01$|^2027-0[1-4]-01$/.test(v);
 
@@ -37,6 +40,10 @@ export async function GET(request: NextRequest) {
     if (!usuario) return NextResponse.json({ erro: "Sessao invalida" }, { status: 401 });
 
     const q = request.nextUrl.searchParams;
+    const gerencial = q.get("gerencial") === "1";
+    if (gerencial && !["ADMIN", "ADMINISTRADOR", "DIRETOR", "GERENTE"].includes(String(usuario.perfil ?? "").trim().toUpperCase())) {
+      return NextResponse.json({ erro: "Painel restrito a gestao" }, { status: 403 });
+    }
     const competencia = q.get("competencia") ?? "2026-11-01";
     const supervisor = cod(q.get("supervisor"));
     const representante = cod(q.get("representante"));
@@ -62,6 +69,7 @@ export async function GET(request: NextRequest) {
     const cadastroVisivel = [...mapaOficial.cadastro.values()]
       .filter(r =>
         r.ativo &&
+        !SUPERVISORES_EXCLUIDOS.has(cod(r.codigo_supervisor)) &&
         Boolean(cod(r.codigo_supervisor)) &&
         (permitidos === null || permitidos.includes(cod(r.codigo_rep))) &&
         (
@@ -194,7 +202,20 @@ export async function GET(request: NextRequest) {
         status_dados: "SEM_META"
       });
     }
-    linhas = linhasCombinadas;
+    linhas = linhasCombinadas.filter(linha => {
+      const rep = normalizarRepresentante(
+        cod(linha.codigo_representante),
+        mapaOficial
+      ).codigo;
+
+      const oficial = mapaOficial.cadastro.get(rep);
+
+      const sup = cod(
+        oficial?.codigo_supervisor || linha.codigo_supervisor
+      );
+
+      return !SUPERVISORES_EXCLUIDOS.has(sup);
+    });
     console.log("[CAMPANHA REALIZADOS MENSAIS]", {
       competencia, modalidadesAtivas: [...modAtivas],
       registrosMensais: mensais.length, linhasCombinadas: linhasCombinadas.length
@@ -447,6 +468,17 @@ export async function GET(request: NextRequest) {
         cod(e.codigo_representante), mapaOficial
       ).codigo;
 
+      const cadastroEvento = mapaOficial.cadastro.get(rep);
+
+      const supervisorEvento = cod(
+        cadastroEvento?.codigo_supervisor ||
+        e.codigo_supervisor
+      );
+
+      if (SUPERVISORES_EXCLUIDOS.has(supervisorEvento)) {
+        return false;
+      }
+
       if (consultaNacional) return true;
 
       const oficial = oficiais.get(rep);
@@ -638,6 +670,40 @@ export async function GET(request: NextRequest) {
       status:"DETECTADO_NAO_HOMOLOGADO",pontosConcedidos:pontosHomologadosReativacao,pontosProjetados:pontosProjetadosReativacao,
     });
 
+    // PAINEL_DESEMPENHO_AMOSTRA_V1: mesmo escopo e mesma fonte da campanha.
+    const desempenho = gerencial ? cadastroVisivel.filter(r =>
+      (!supervisor || cod(r.codigo_supervisor) === supervisor) &&
+      (!representante || cod(r.codigo_rep) === representante)
+    ).map(r => {
+      const rep = cod(r.codigo_rep);
+      const itens = visiveis.filter(l => cod(l.codigo_representante) === rep);
+      const comercial = [
+        { chave: "PRODUCAO", origem: "ENTRADA", modalidade: "PRODUCAO", teto: 60 },
+        { chave: "FATURAMENTO", origem: "FATURAMENTO", modalidade: "TOTAL", teto: 60 },
+        { chave: "KIDEX", origem: "ENTRADA", modalidade: "KIDEX", teto: 20 }
+      ].map(m => {
+        const ls = itens.filter(l => l.origem === m.origem && l.modalidade === m.modalidade);
+        const metas = ls.filter(l => l.status_dados !== "SEM_META");
+        const meta = metas.reduce((s,l) => s + Number(l.meta_valor || 0),0);
+        const completos = metas.length > 0 && metas.every(l => l.realizado_valor !== null && l.status_dados !== "SEM_DADOS");
+        const realizado = completos ? ls.reduce((s,l) => s + Number(l.realizado_valor || 0),0) : null;
+        return { chave:m.chave, teto:m.teto, meta:meta > 0 ? meta : null, realizado,
+          pontos: meta > 0 && realizado !== null ? (realizado >= meta ? m.teto : 0) : null,
+          homologados:0 };
+      });
+      const treinamentos = Math.min(contagemPorRep.get(rep) ?? 0,5);
+      const metaReat = metasPorRepresentante.get(rep) ?? null;
+      const detectados = clientesPorRep.get(rep)?.size ?? 0;
+      const confirmados = clientesConfirmadosPorRep.get(rep)?.size ?? 0;
+      return { codigo:rep, nome:r.nome_rep || rep, supervisor:cod(r.codigo_supervisor), pilares:[
+        ...comercial,
+        { chave:"TREINAMENTOS", teto:30, meta:5, realizado:treinamentos, pontos:treinamentos >= 5 ? 30 : 0, homologados:treinamentos * 6 },
+        { chave:"REATIVACAO", teto:30, meta:metaReat, realizado:detectados,
+          pontos:metaReat !== null && metaReat > 0 ? (detectados >= metaReat ? 30 : 0) : null,
+          homologados:competenciaHomologada && metaReat !== null && metaReat > 0 && confirmados >= metaReat ? 30 : 0 }
+      ] };
+    }) : undefined;
+
     const opcoes = cadastroVisivel
       .filter(r =>
         !supervisor || cod(r.codigo_supervisor) === supervisor
@@ -651,7 +717,7 @@ export async function GET(request: NextRequest) {
     const supervisores = supervisoresDisponiveis;
 
     return NextResponse.json({
-      campanha: CAMPANHA, competencia,
+      campanha: CAMPANHA, competencia, desempenho,
       filtros: { supervisor, representante, supervisores, representantes: opcoes },
       indicadores,
       pendentes: indicadores.some(i => i.chave === "REATIVACAO") ? [] : ["REATIVACAO"],

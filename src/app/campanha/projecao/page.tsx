@@ -10,7 +10,7 @@ const MESES = [
 const f = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 const dinheiro = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 type Indicador = { chave: string; meta: number | null; realizado: number | null;
-  atingimento: number | null; teto: number; pontosProjetados: number | null; situacao: string };
+  atingimento: number | null; teto: number; pontosProjetados: number | null; pontosHomologados: number; situacao: string };
 type Rep = { codigo: string; nome: string; supervisor: string; indicadores: Indicador[];
   pontosProjetados: number; indicadoresCalculaveis: number };
 type Resultado = { criterio: string; observacao: string; resumo: { representantes: number;
@@ -65,7 +65,7 @@ export default function ProjecaoCampanha() {
   return <main style={{ padding: "20px", display: "grid", gap: 16, color: "#183550", maxWidth: 1500, margin: "auto" }}>
     <header style={painel}>
       <a href="/campanha" style={{ color: "#195f98" }}>Voltar à campanha</a>
-      <h1 style={{ margin: "12px 0 4px", fontSize: 24 }}>Pontuação projetada por representante</h1>
+      <h1 style={{ margin: "12px 0 4px", fontSize: 24 }}>Desempenho da campanha por representante</h1>
       <p style={{ margin: 0, color: "#67788a" }}>Campanha de 09/11/2026 a 30/04/2027. Simulação comercial, não homologada.</p>
     </header>
     <section style={{ ...painel, display: "flex", flexWrap: "wrap", gap: 14, alignItems: "end" }}>
@@ -87,14 +87,14 @@ export default function ProjecaoCampanha() {
         <div><small>Representantes visíveis</small><h2>{representantes.length}</h2></div>
         <div><small>Com meta cadastrada</small><h2>{elegiveis}</h2></div>
         <div><small>Soma das projeções individuais</small><h2>{f.format(total)} pts</h2></div>
-        <div><small>Média por representante com meta</small><h2>{elegiveis ? f.format(total / elegiveis) : "—"} / 140</h2></div>
+        <div><small>Média por representante com meta</small><h2>{elegiveis ? f.format(total / elegiveis) : "—"} / 200</h2></div>
       </section>
       <section style={painel}>
         <h2 style={{ fontSize: 18 }}>Consolidado por supervisor</h2>
-        <p style={{ color: "#67788a" }}>Soma das projeções individuais dos representantes autorizados e selecionados. O teto de 140 pontos é por representante, não por supervisor.</p>
+        <p style={{ color: "#67788a" }}>Soma das projeções individuais dos representantes autorizados e selecionados. O teto de 200 pontos é por representante, não por supervisor.</p>
         <div style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 620, fontSize: 13 }}>
-            <thead><tr>{["Supervisor", "Representantes", "Com meta", "Pontos projetados (soma)", "Média por representante com meta"].map(c => <th key={c} style={{ ...cell, background: "#193d5b", color: "white" }}>{c === "Total / 140" ? (
+            <thead><tr>{["Supervisor", "Representantes", "Com meta", "Pontos projetados (soma)", "Média por representante com meta"].map(c => <th key={c} style={{ ...cell, background: "#193d5b", color: "white" }}>{c === "Total / 200" ? (
     <button
         type="button"
         onClick={() => setOrdemTotal(v => v === "desc" ? "asc" : "desc")}
@@ -115,23 +115,23 @@ export default function ProjecaoCampanha() {
             <tbody>{consolidadoSupervisores.map(g => <tr key={g.codigo}>
               <td style={cell}>{g.codigo}</td><td style={cell}>{g.representantes}</td><td style={cell}>{g.comMeta}</td>
               <td style={{ ...cell, fontWeight: 700 }}>{f.format(g.pontos)} pts</td>
-              <td style={cell}>{g.comMeta ? f.format(g.pontos / g.comMeta) : "—"} / 140</td>
+              <td style={cell}>{g.comMeta ? f.format(g.pontos / g.comMeta) : "—"} / 200</td>
             </tr>)}</tbody>
             <tfoot><tr>
               <th style={cell}>TOTAL AUTORIZADO</th>
               <th style={cell}>{representantes.length}</th>
               <th style={cell}>{elegiveis}</th>
               <th style={cell}>{f.format(total)} pts</th>
-              <th style={cell}>{elegiveis ? f.format(total / elegiveis) : "—"} / 140</th>
+              <th style={cell}>{elegiveis ? f.format(total / elegiveis) : "—"} / 200</th>
             </tr></tfoot>
           </table>
         </div>
       </section>
       <section style={painel}>
-        <h2 style={{ fontSize: 18 }}>Detalhamento comercial</h2>
-        <p style={{ color: "#67788a" }}>PRODUCAO até 60 · FATURAMENTO até 60 · KIDEX até 20 pontos, cada um calculado individualmente. Sem metas ou realizados, a projeção daquele indicador fica pendente.</p>
+        <h2 style={{ fontSize: 18 }}>Desempenho nos cinco pilares</h2>
+        <p style={{ color: "#67788a" }}>Produção 60 · Faturamento 60 · KIDEX 20 · Treinamentos 30 · Reativação 30. Total de 200 pontos mensais.</p>
         <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 1050, fontSize: 13 }}>
-          <thead><tr>{["Supervisor", "Código", "Representante", "Produção", "Faturamento", "Kidex", "Total / 140", "Indicadores"].map(c => <th key={c} style={{ ...cell, background: "#193d5b", color: "white" }}>{c === "Total / 140" ? (
+          <thead><tr>{["Supervisor", "Código", "Representante", "Produção", "Faturamento", "Kidex", "Treinamentos", "Reativação", "Total / 200", "Indicadores"].map(c => <th key={c} style={{ ...cell, background: "#193d5b", color: "white" }}>{c === "Total / 200" ? (
     <button
         type="button"
         onClick={() => setOrdemTotal(v => v === "desc" ? "asc" : "desc")}
@@ -155,16 +155,19 @@ export default function ProjecaoCampanha() {
         : a.pontosProjetados - b.pontosProjetados
 ).map(rep => <tr key={rep.codigo}>
             <td style={cell}>{rep.supervisor}</td><td style={cell}>{rep.codigo}</td><td style={cell}>{rep.nome}</td>
-            {rep.indicadores.map(i => <td key={i.chave} style={cell} title={`Meta ${i.meta === null ? "ausente" : dinheiro.format(i.meta)}; realizado ${i.realizado === null ? "ausente" : dinheiro.format(i.realizado)}; atingimento ${i.atingimento === null ? "indisponível" : f.format(i.atingimento) + "%"}`}>
+            {rep.indicadores.map(i => <td key={i.chave} style={cell} title={`Meta ${i.meta === null ? "ausente" : (["TREINAMENTOS","REATIVACAO"].includes(i.chave) ? f.format(i.meta) : dinheiro.format(i.meta))}; realizado ${i.realizado === null ? "ausente" : (["TREINAMENTOS","REATIVACAO"].includes(i.chave) ? f.format(i.realizado) : dinheiro.format(i.realizado))}; atingimento ${i.atingimento === null ? "indisponível" : f.format(i.atingimento) + "%"}`}>
               {i.pontosProjetados === null ? "—" : f.format(i.pontosProjetados)} <small>/ {i.teto}</small>
               <div style={{ color: "#718096", fontSize: 11 }}>{i.situacao === "PROJECAO" ? `${f.format(i.atingimento ?? 0)}%` : i.situacao}</div>
+              <div style={{fontSize:10,color:"#64748b"}}>
+                {i.pontosHomologados} pts homologados
+              </div>
             </td>)}
             <td style={{ ...cell, fontWeight: 700 }}>{f.format(rep.pontosProjetados)}</td>
-            <td style={cell}>{rep.indicadoresCalculaveis} / 3</td>
+            <td style={cell}>{rep.indicadoresCalculaveis} / 5</td>
           </tr>)}</tbody>
         </table></div>
       </section>
-      <p style={{ color: "#697b8f", fontSize: 12 }}>{dados.observacao} A soma da equipe não tem teto de 140 pontos; esse é o teto individual dos três indicadores comerciais. Os outros 60 pontos mensais são referentes a treinamentos e reativação e não entram neste cálculo.</p>
+      <p style={{ color: "#697b8f", fontSize: 12 }}>{dados.observacao} O teto individual é de 200 pontos mensais. Os pontos homologados são apresentados separadamente.</p>
     </>}
   </main>;
 }

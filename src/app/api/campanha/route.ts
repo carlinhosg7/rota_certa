@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
 
     const q = request.nextUrl.searchParams;
     const gerencial = q.get("gerencial") === "1";
+    const projecaoIndividual = q.get("projecao") === "1";
     if (gerencial && !["ADMIN", "ADMINISTRADOR", "DIRETOR", "GERENTE"].includes(String(usuario.perfil ?? "").trim().toUpperCase())) {
       return NextResponse.json({ erro: "Painel restrito a gestao" }, { status: 403 });
     }
@@ -671,26 +672,89 @@ export async function GET(request: NextRequest) {
     });
 
     // PAINEL_DESEMPENHO_AMOSTRA_V1: mesmo escopo e mesma fonte da campanha.
-    const desempenho = gerencial ? cadastroVisivel.filter(r =>
+    const desempenho = (gerencial || projecaoIndividual) ? cadastroVisivel.filter(r =>
       (!supervisor || cod(r.codigo_supervisor) === supervisor) &&
       (!representante || cod(r.codigo_rep) === representante)
     ).map(r => {
       const rep = cod(r.codigo_rep);
-      const itens = visiveis.filter(l => cod(l.codigo_representante) === rep);
+      // FONTE_UNICA_PONTUACAO_AMOSTRA_V2
+
+      const normalizar = (v: unknown) =>
+        normalizarRepresentante(cod(v), mapaOficial).codigo;
+
       const comercial = [
-        { chave: "PRODUCAO", origem: "ENTRADA", modalidade: "PRODUCAO", teto: 60 },
-        { chave: "FATURAMENTO", origem: "FATURAMENTO", modalidade: "TOTAL", teto: 60 },
-        { chave: "KIDEX", origem: "ENTRADA", modalidade: "KIDEX", teto: 20 }
+        {
+          chave: "PRODUCAO",
+          origem: "ENTRADA",
+          modalidade: "PRODUCAO",
+          teto: 60
+        },
+        {
+          chave: "FATURAMENTO",
+          origem: "FATURAMENTO",
+          modalidade: "TOTAL",
+          teto: 60
+        },
+        {
+          chave: "KIDEX",
+          origem: "ENTRADA",
+          modalidade: "KIDEX",
+          teto: 20
+        }
       ].map(m => {
-        const ls = itens.filter(l => l.origem === m.origem && l.modalidade === m.modalidade);
-        const metas = ls.filter(l => l.status_dados !== "SEM_META");
-        const meta = metas.reduce((s,l) => s + Number(l.meta_valor || 0),0);
-        const completos = metas.length > 0 && metas.every(l => l.realizado_valor !== null && l.status_dados !== "SEM_DADOS");
-        const realizado = completos ? ls.reduce((s,l) => s + Number(l.realizado_valor || 0),0) : null;
-        return { chave:m.chave, teto:m.teto, meta:meta > 0 ? meta : null, realizado,
-          pontos: meta > 0 && realizado !== null ? (realizado >= meta ? m.teto : 0) : null,
-          homologados:0 };
+
+        const historico = originais.filter(l =>
+          l.origem === m.origem &&
+          l.modalidade === m.modalidade &&
+          normalizar(l.codigo_representante) === rep
+        );
+
+        const metas = historico.filter(l =>
+          l.status_dados !== "SEM_META"
+        );
+
+        const meta = metas.reduce(
+          (s,l) => s + Number(l.meta_valor || 0), 0
+        );
+
+        const cargaAtiva = modAtivas.has(
+          chaveMod(m.origem, m.modalidade)
+        );
+
+        const atuais = mensais.filter(l =>
+          l.origem === m.origem &&
+          l.modalidade === m.modalidade &&
+          normalizar(l.codigo_representante) === rep
+        );
+
+        const anteriores = historico.filter(l =>
+          l.realizado_valor !== null
+        );
+
+        const realizado = cargaAtiva
+          ? atuais.length
+            ? atuais.reduce(
+                (s,l) => s + Number(l.valor_realizado || 0), 0
+              )
+            : null
+          : anteriores.length
+            ? anteriores.reduce(
+                (s,l) => s + Number(l.realizado_valor || 0), 0
+              )
+            : null;
+
+        return {
+          chave: m.chave,
+          teto: m.teto,
+          meta: meta > 0 ? meta : null,
+          realizado,
+          pontos: meta > 0 && realizado !== null
+            ? realizado >= meta ? m.teto : 0
+            : null,
+          homologados: 0
+        };
       });
+
       const treinamentos = Math.min(contagemPorRep.get(rep) ?? 0,5);
       const metaReat = metasPorRepresentante.get(rep) ?? null;
       const detectados = clientesPorRep.get(rep)?.size ?? 0;

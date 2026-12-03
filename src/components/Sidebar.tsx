@@ -14,6 +14,11 @@ type Props = {
 export default function Sidebar({ nome, perfil, usuario }: Props) {
   const pathname = usePathname();
   const router = useRouter();
+  // Keep B2B menu preferences separate from other sessions.
+  const loginMenu = usuario.trim();
+  const chaveMenu = ["REPRESENTANTE", "REP"].includes(perfil.trim().toUpperCase()) && ["264", "273", "296", "334"].includes(loginMenu)
+    ? `kidy-sidebar-collapsed:${loginMenu}`
+    : "kidy-sidebar-collapsed";
 
   const [recolhido, setRecolhido] = useState(false);
 
@@ -26,12 +31,12 @@ export default function Sidebar({ nome, perfil, usuario }: Props) {
   useEffect(() => {
     try {
       setRecolhido(
-        localStorage.getItem("kidy-sidebar-collapsed") === "1"
+        localStorage.getItem(chaveMenu) === "1"
       );
     } catch {
       // Navegador sem armazenamento disponivel.
     }
-  }, []);
+  }, [chaveMenu]);
 
   function alternarSidebar() {
     setRecolhido(atual => {
@@ -39,7 +44,7 @@ export default function Sidebar({ nome, perfil, usuario }: Props) {
 
       try {
         localStorage.setItem(
-          "kidy-sidebar-collapsed",
+          chaveMenu,
           proximo ? "1" : "0"
         );
       } catch {

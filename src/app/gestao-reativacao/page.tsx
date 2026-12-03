@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { carregarCarteira2027 } from "@/lib/carteira-2027-data";
 import { carregarMapaRepresentantes, normalizarRepresentante } from "@/lib/representantes-oficiais";
 import Sidebar from "@/components/Sidebar";
+import DashboardReativacao from "@/components/DashboardReativacao";
 import PainelGestaoReativacao from "@/components/PainelGestaoReativacao";
 import CartaoTaxaReativacao from "@/components/CartaoTaxaReativacao";
 
@@ -214,6 +215,7 @@ export default async function PaginaGestaoReativacao() {
         usuario={texto(sessao.usuario)}
       />
       <main className="content">
+        <DashboardReativacao />
         <CartaoTaxaReativacao supervisor={perfil === "SUPERVISOR" ? sup : ""} representante={perfil === "REPRESENTANTE" ? rep : ""} supervisoresGrupo="" />
         <PainelGestaoReativacao linhas={linhas} perfil={perfil} supervisoresOficiais={supervisoresOficiais} representantesOficiais={representantesOficiais} />
       </main>

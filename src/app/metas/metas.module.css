@@ -551,3 +551,17 @@
 .waterOrange .waterWaveSecondary {
   background: rgba(254, 215, 170, 0.7);
 }
+
+/* KIDY - Entrada Geral Laranja */
+.waterOrange .waterLiquid {
+    background: linear-gradient(180deg, #fb923c, #ea580c) !important;
+}
+
+.waterOrange .waterWave,
+.waterOrange .waterWaveSecondary {
+    background-color: #fdba74 !important;
+}
+
+.waterOrange .waterTank {
+    border-color: #f97316 !important;
+}

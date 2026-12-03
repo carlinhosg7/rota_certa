@@ -332,7 +332,7 @@ export default function MetasClient() {
   const [erro, setErro] = useState("");
 
   // Mantem a competencia mensal ja utilizada no projeto.
-  const competencia = "2026-11-01";
+  const [competencia, setCompetencia] = useState("2026-12-01");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -387,7 +387,7 @@ export default function MetasClient() {
     void carregar();
 
     return () => controller.abort();
-  }, [regional, representante]);
+  }, [regional, representante, competencia]);
 
   const regionais: OpcaoRegional[] =
     (dados?.filtros?.supervisores || []).map(
@@ -405,6 +405,17 @@ export default function MetasClient() {
   return (
     <section className={styles.container}>
       <div className={styles.filters}>
+        <div>
+          <label htmlFor="competencia-meta">Mes / Ano</label>
+          <select
+            id="competencia-meta"
+            value={competencia}
+            onChange={event => setCompetencia(event.target.value)}
+          >
+            <option value="2026-11-01">Novembro/2026</option>
+            <option value="2026-12-01">Dezembro/2026</option>
+          </select>
+        </div>
         <div>
           <label htmlFor="regional-meta">
             Gestão Regional
@@ -461,7 +472,7 @@ export default function MetasClient() {
 
       <div className={styles.metasFourPeriod}>
         <strong>Metas comerciais — visão mensal</strong>
-        <span>Competência: 11/2026</span>
+        <span>Competência: {competencia.slice(5,7)}/{competencia.slice(0,4)}</span>
       </div>
 
       {carregando && (

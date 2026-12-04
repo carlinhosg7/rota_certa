@@ -18,7 +18,7 @@ const FORMATODEC = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
 const BRL = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
 const inteiro=(n:number)=>FORMATO.format(n);
 const decimal=(n:number)=>FORMATODEC.format(n);
-const dias=(n:number|null)=>n===null?'Sem ritmo':`${inteiro(n)} dias`;
+const dias=(n:number|null)=>n===null?'Sem ritmo':`${n.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})} dias`;
 const cod=(v:string)=>v.trim().replace(/\.0+$/,'');
 const opt = (v:string)=>v||'Não atribuído';
 const podeLocalizar=(m:MunicipioMapeado)=>m.lat!==null&&m.lon!==null&&Number.isFinite(m.lat)&&Number.isFinite(m.lon);
@@ -173,7 +173,7 @@ export default function MapeamentoClient(){
   for(const x of mapa.values()){
    const r=resumos.find(v=>cod(v.rep)===cod(x.rep));
    const diasDecorridos=r?.diasDecorridos??0;
-   x.diasNecessarios=x.positivados>0&&diasDecorridos>0?Math.ceil(x.clientes*diasDecorridos/x.positivados):null;
+   x.diasNecessarios=x.clientes>0&&x.positivados>=x.clientes?0:x.positivados>0&&diasDecorridos>0?(x.positivados/diasDecorridos)*Math.max(0,x.clientes-x.positivados):null;
   }
   return [...mapa.values()].sort((a,b)=>a.uf.localeCompare(b.uf)||a.rep.localeCompare(b.rep,'pt-BR',{numeric:true}));
  },[filtradas,resumos]);
@@ -191,10 +191,13 @@ export default function MapeamentoClient(){
   return modelo.map(h=>({...h,positivados:filtradas.reduce((s,m)=>s+(m.historico?.find(a=>a.id===h.id)?.positivados||0),0)}));
  },[filtradas]);
  const diasAteAgora=ritmo?.diasDecorridos??resumos[0]?.diasDecorridos??0;
+ const mediaCarteira=diasAteAgora>0?totais.positivados/diasAteAgora:0;
+ const pendentesCarteira=Math.max(0,totais.clientes-totais.positivados);
+ const diasCarteira=pendentesCarteira===0?0:mediaCarteira>0?mediaCarteira*pendentesCarteira:null;
  const analiseClientes=selecionado?.clientes??totais.clientes;
  const analisePositivados=selecionado?.positivados??totais.positivados;
  const analiseHistorico=selecionado?.historico??historicoFiltrado;
- const previsao=useMemo(()=>calcularProjecao(analiseClientes,analisePositivados,diasAteAgora,dados?.diasTotais??107,analiseHistorico),[analiseClientes,analisePositivados,diasAteAgora,dados?.diasTotais,analiseHistorico]);
+ const previsao=useMemo(()=>calcularProjecao(analiseClientes,analisePositivados,diasAteAgora,dados?.diasTotais??0,analiseHistorico),[analiseClientes,analisePositivados,diasAteAgora,dados?.diasTotais,analiseHistorico]);
  function exportar(){
   const cab=['UF','Supervisor','Representante','Município','Situação','Clientes','Positivados','Pares','Vendas R$','Latitude','Longitude','Fora do território'];
   const rows=filtradas.map(m=>[m.uf,m.supervisor,m.rep,m.cidade,ROTULO[m.situacao],m.clientes,m.positivados,m.pares,m.valor,m.lat??'',m.lon??'',m.noTerritorio?'SIM':'NÃO']);
@@ -250,7 +253,7 @@ export default function MapeamentoClient(){
        <p className="km-lateral-intro">Selecione um ponto do mapa para ver os indicadores do município.</p>
        <div className="km-cobertura"><div className="km-cobertura-circulo" style={{background:`conic-gradient(#0f9d73 ${Math.min(100,taxa)*3.6}deg,#e9eef1 0deg)`}}><div>{decimal(taxa)}<small>%</small></div></div><span>Cobertura de clientes</span></div>
        <div className="km-lateral-linhas"><div><span>Carteira</span><strong>{inteiro(totais.clientes)} clientes</strong></div><div><span>Positivados</span><strong>{inteiro(totais.positivados)}</strong></div><div><span>Pares</span><strong>{inteiro(totais.pares)}</strong></div><div><span>Vendas</span><strong>{BRL.format(totais.valor)}</strong></div></div>
-       {ritmo&&<div className="km-ritmo"><span>Tempo para atender a carteira</span><strong>{dias(ritmo.diasNecessarios)}</strong><small>{decimal(ritmo.mediaDia)} clientes/dia no ritmo atual</small></div>}
+       {ritmo&&<div className="km-ritmo"><span>Tempo para atender a carteira</span><strong>{totais.clientes===0?'Sem clientes':pendentesCarteira===0?'Carteira concluída':diasCarteira===null?'Sem ritmo de positivação':dias(diasCarteira)}</strong><small>{decimal(mediaCarteira)} clientes/dia no ritmo atual</small></div>}
 
       </>}
        <div className="km-preditiva" aria-label="Analise preditiva de cobertura">
@@ -276,7 +279,7 @@ export default function MapeamentoClient(){
     </tbody></table></div>
     <footer className="km-rodape"><span>Página {paginaAtual+1} de {paginas} • {inteiro(lista.length)} registros</span><div><button className="km-btn" type="button" disabled={paginaAtual===0} onClick={()=>setPagina(x=>Math.max(0,x-1))}>Anterior</button><button className="km-btn" type="button" disabled={paginaAtual+1>=paginas} onClick={()=>setPagina(x=>x+1)}>Próxima</button></div></footer>
    </section>
-   <div className="km-nota">Coleção de novembro/2026 a abril/2027 • Calendário comercial: 107 dias (novembro 16; dezembro 8; janeiro 20; fevereiro 20; março 22; abril 21). Dados da base: {dados.referencia}. Atualização: {new Date(dados.geradoEm).toLocaleString('pt-BR')}. Os dias por UF são estimados pelo ritmo dos clientes daquela UF; quando não há positivação, aparece “Sem ritmo”.</div>
+   <div className="km-nota">Coleção de novembro/2026 a abril/2027 • Calendário comercial: {dados.diasTotais} dias (novembro 16; dezembro 12; janeiro a abril conforme dias uteis). Dados da base: {dados.referencia}. Atualização: {new Date(dados.geradoEm).toLocaleString('pt-BR')}. Os dias por UF são estimados pelo ritmo dos clientes daquela UF; quando não há positivação, aparece “Sem ritmo”.</div>
   </>}
  </div>;
 }

@@ -66,7 +66,7 @@ export async function GET(req:NextRequest) {
   // Um cache atrasado nao deve inventar positivacoes; expor sua data de referencia.
   const dias=diasDecorridos(base.referencia);
   const resumos=base.resumo.filter(visible).filter(r=>!repOficial||r.rep===repOficial).filter(r=>!supervisor||r.supervisor===supervisor)
-    .map((r):ResumoMapeamento=>({...r,diasDecorridos:dias,mediaDia:dias?r.positivados/dias:0,diasNecessarios:diasParaCarteira(r.clientes,r.positivados,dias),diasRestantes:r.positivados&&dias?Math.max(0,Math.ceil(r.clientes*dias/r.positivados)-dias):null}));
+    .map((r):ResumoMapeamento=>({...r,diasDecorridos:dias,mediaDia:dias?r.positivados/dias:0,diasNecessarios:diasParaCarteira(r.clientes,r.positivados,dias),diasRestantes:diasParaCarteira(r.clientes,r.positivados,dias)}));
   const linhas=base.linhas.filter(visible)
     .filter(r=>!repOficial||r.rep===repOficial).filter(r=>!supervisor||r.supervisor===supervisor)
     .filter(r=>!uf||r.uf===uf).filter(r=>!situacao||r.situacao===situacao);

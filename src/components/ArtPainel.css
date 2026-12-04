@@ -1,0 +1,16 @@
+.art-painel{margin-bottom:16px;min-width:0}.art-painel .art-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;padding:12px}.art-painel .art-kpi{min-width:0;border:1px solid #e5e7eb;border-radius:12px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px}.art-kpi span{font-size:12px;color:#526273}.art-kpi strong{font-size:clamp(17px,1.8vw,24px);font-variant-numeric:tabular-nums;line-height:1.2;overflow-wrap:anywhere;white-space:normal;color:#172b45}.art-filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px;padding:14px;border-bottom:1px solid #e5e7eb;align-items:end}.art-filtros label{display:grid;gap:5px;font-size:11px;font-weight:700;color:#526273}.art-filtros input,.art-filtros select,.art-busca input{min-width:0;width:100%;box-sizing:border-box;border:1px solid #dce2e7;border-radius:8px;background:#fff;padding:9px;color:#172b45;font:inherit}.art-abas{display:flex;flex-wrap:wrap;gap:6px;padding:12px;border-bottom:1px solid #e5e7eb}.art-abas button{border:1px solid #e5e7eb;border-radius:8px;background:#fff;color:#42536a;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer}.art-abas button[aria-pressed=true]{background:#fff3e8;color:#9a3412;border-color:#f97316;font-weight:700}.art-nota{font-size:12px;color:#526273;padding:8px 14px;margin:0;overflow-wrap:anywhere}.art-frete{margin:12px;border:1px solid #e5e7eb;border-radius:12px;background:#f8fafc}.art-frete h3{font-size:15px;margin:14px 14px 0;color:#172b45}.art-frete .art-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}.art-paginacao,.art-busca{display:flex;align-items:center;gap:12px;padding:12px;flex-wrap:wrap}.art-busca input{max-width:360px;font-size:14px}.art-painel .km-table-scroll{max-width:100%;overflow:auto}.art-painel .km-table-scroll td{white-space:normal}.art-painel .km-table-scroll td:nth-last-child(-n+3){font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ART FRETE - AJUSTE RESPONSIVO */
+
+.art-painel .art-frete .art-kpi {
+    container-type: inline-size;
+}
+
+.art-painel .art-frete .art-kpi strong {
+    font-size: clamp(12px, 9cqi, 22px);
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    letter-spacing: -0.35px;
+    font-variant-numeric: tabular-nums;
+}

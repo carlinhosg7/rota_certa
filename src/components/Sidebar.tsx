@@ -64,6 +64,7 @@ export default function Sidebar({ nome, perfil, usuario }: Props) {
   const itens = [
     { titulo: "Mapa de Oportunidades", href: "/venda-mais#planejamento", rota: "/venda-mais" },
     { titulo: "Mapeamento Comercial", href: "/mapeamento", rota: "/mapeamento" },
+    { titulo: "ART — Rentabilidade", href: "/art", rota: "/art" },
     { titulo: "Metas", href: "/metas", rota: "/metas" },
     { titulo: "Campanhas Representantes", href: "/campanha", rota: "/campanha" },
     { titulo: "Campanhas de Clientes", href: "/campanhas-clientes", rota: "/campanhas-clientes" },
@@ -72,7 +73,7 @@ export default function Sidebar({ nome, perfil, usuario }: Props) {
     { titulo: "Gestão de Atendimentos", href: "/gestao-atendimentos", rota: "/gestao-atendimentos" },
     { titulo: "Gestão de Carteira 2027", href: "/carteira", rota: "/carteira" },
     { titulo: "Carteira 02 por Representante", href: "/carteira/por-representante", rota: "/carteira/por-representante" }
-  ].filter(item => item.rota !== "/mapeamento" ||
+  ].filter(item => (item.rota !== "/mapeamento" && item.rota !== "/art") ||
     (
       ["ADMIN", "ADMINISTRADOR", "DIRETOR"].includes(perfil.trim().toUpperCase()) ||
       (

@@ -6,6 +6,7 @@ import { calcularProjecao } from '@/lib/mapeamento-projecao';
 import './MapeamentoPainel.css';
 import MapaTerritorial from './MapaTerritorial';
 import KidyDataLoading from './KidyDataLoading';
+import ArtCartoesAnuais from './ArtCartoesAnuais';
 
 type Resposta = { referencia:string; geradoEm:string; hoje:string; diasTotais:number; linhas:MunicipioMapeado[]; resumos:ResumoMapeamento[]; erro?:string };
 type Situacao = MunicipioMapeado['situacao'];
@@ -225,6 +226,7 @@ export default function MapeamentoClient(){
     <article className="km-card"><div className="km-card-label">Clientes na carteira</div><div className="km-card-num">{inteiro(totais.clientes)}</div><div className="km-card-nota">{inteiro(totais.positivados)} positivados</div></article>
     <article className="km-card"><div className="km-card-label">Cobertura de clientes</div><div className="km-card-num">{decimal(taxa)}%</div><div className="km-card-nota">Clientes distintos atendidos</div><div className="km-card-bar"><span style={{width:`${Math.min(100,taxa)}%`,background:'#0f9d73'}}/></div></article>
    </div>
+   {<ArtCartoesAnuais supervisor={supervisor} representante={rep} uf={uf} bloqueado={!!(situacao||busca.trim())}/>}
    <section className="km-mapa-card">
     <div className="km-mapa-topo">
      <div><div className="km-sobretitulo">INTELIGÊNCIA TERRITORIAL</div><h2>{nomeTerritorio}</h2><p>Distribuição geográfica das oportunidades comerciais • coleção Nov/26 a Abr/27</p></div>

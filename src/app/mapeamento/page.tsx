@@ -1,3 +1,4 @@
+import { giselleB2B } from '@/lib/giselle-b2b';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {validarToken} from '@/lib/auth';
@@ -10,7 +11,7 @@ export default async function MapeamentoPage(){
  const token=(await cookies()).get('kidy_session')?.value;
  const u=token?await validarToken(token):null;
  if(!u)redirect('/');
- if(!acessoGlobal(u))redirect('/');
+ if((!acessoGlobal(u) && !giselleB2B(u)))redirect('/');
  return <div className="app-shell">
   <Sidebar nome={String(u.nome||u.usuario||'Usuário')} perfil={String(u.perfil||'')} usuario={String(u.usuario||'')}/>
   <main className="content">

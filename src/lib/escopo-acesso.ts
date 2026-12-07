@@ -2,6 +2,7 @@ import "server-only";
 
 import type { JWTPayload } from "jose";
 import { supabase } from "@/lib/supabase";
+import { ehGiselle, giselleB2B } from "@/lib/giselle-b2b";
 
 type Sessao = JWTPayload;
 
@@ -20,6 +21,7 @@ const cod = (v: unknown): string =>
  * ADMIN, ADMINISTRADOR, DIRETOR e Mauricio.
  */
 export function acessoGlobal(u: Sessao): boolean {
+  if (ehGiselle(u)) return false;
   const perfil = norm(u.perfil);
 
   if (
@@ -50,6 +52,8 @@ export function acessoGlobal(u: Sessao): boolean {
 export async function regionaisPermitidas(
   u: Sessao
 ): Promise<Set<string> | null> {
+
+  if (ehGiselle(u)) return giselleB2B(u) ? new Set(["9920"]) : new Set();
 
   if (acessoGlobal(u)) {
     return null;

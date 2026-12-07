@@ -32,13 +32,21 @@ async function load(){
  if(a.linhas!==c.linhas||['faturamento','lucro_bi','receita_liquida_bi','mcb_bi'].some(k=>Math.abs(a[k as Metric]-Number(c.totais?.[k]))>0.01||!Number.isFinite(Number(c.totais?.[k]))))throw new Error('Conciliacao ART divergente');
  cache={versao:c.versao,criado:String(c.criado),rows,key,snapshot};return cache;
 }
-export async function consultarArt(p:URLSearchParams){
+function artNoEscopo(r:Record<string,unknown>,reps:Set<string>|null){
+ if(reps===null)return true;
+ const sup=String(r.supervisor??'').trim().toUpperCase();
+ const rep=String(r.representante??'').trim();
+ const repCodigo=rep.match(/^(\d+)(?:\.0+)?(?:\s*[-–—]\s*.*)?$/)?.[1]??'';
+ return (sup==='B2B'||/^9920(?:\.0+)?(?:\s*[-–—]\s*B2B)?$/.test(sup)) && reps.has(repCodigo);
+}
+export async function consultarArt(p:URLSearchParams,reps:Set<string>|null=null){
  const c=await load();
  if(p.get('modo')==='mapa-anual'){
   const filtros=['supervisor','representante','uf'] as const;
   const anos=[2025,2026,2027];
   const totais=new Map(anos.map(ano=>[ano,empty()]));
   for(const r of c.rows){
+   if(!artNoEscopo(r,reps))continue;
    if(r.mercado!=='NACIONAL'||filtros.some(k=>p.get(k)&&r[k]!==p.get(k)))continue;
    const a=totais.get(Number(r.data.slice(0,4)));if(a)sum(a,r);
   }
@@ -47,14 +55,14 @@ export async function consultarArt(p:URLSearchParams){
  const mapa=p.get('modo')==='mapa';
  const inicio=mapa?'2026-11-09':p.get('inicio')||'';const fim=mapa?'2027-04-30':p.get('fim')||'';
  if((inicio&&!/^\d{4}-\d{2}-\d{2}$/.test(inicio))||(fim&&!/^\d{4}-\d{2}-\d{2}$/.test(fim))||(inicio&&fim&&inicio>fim))throw new Error('Periodo invalido');
- const base=c.rows.filter(r=>!mapa||r.mercado==='NACIONAL');
+ const base=c.rows.filter(r=>artNoEscopo(r,reps)&&(!mapa||r.mercado==='NACIONAL'));
  const filtros=['mercado','regiao','supervisor','representante','uf'] as const;
  const opcoes=Object.fromEntries(filtros.map(k=>[k,[...new Set(base.map(r=>r[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}))]));
  const rows=base.filter(r=>(!inicio||r.data>=inicio)&&(!fim||r.data<=fim)&&filtros.every(k=>!p.get(k)||r[k]===p.get(k)));
  const total=empty();const groups=new Map<string,{regiao:string;supervisor:string;representante:string;uf:string;mercado:string;v:Record<Metric,number>}>();
  for(const r of rows){sum(total,r);const key=JSON.stringify([r.mercado,r.regiao,r.supervisor,r.representante,r.uf]);let g=groups.get(key);if(!g){g={mercado:r.mercado,regiao:r.regiao,supervisor:r.supervisor,representante:r.representante,uf:r.uf,v:empty()};groups.set(key,g);}sum(g.v,r);}
  const detalhe=p.get('detalhe');
- const extra=!mapa&&detailFields.includes(detalhe as DetailField)?await detalhar(c,p,detalhe as DetailField,inicio,fim):null;
+ const extra=!mapa&&detailFields.includes(detalhe as DetailField)?await detalhar(c,p,detalhe as DetailField,inicio,fim,reps):null;
  if(extra&&(extra.total.linhas!==total.linhas||Math.abs(extra.total.faturamento-total.faturamento)>0.01||Math.abs(extra.total.lucro_bi-total.lucro_bi)>0.01))throw new Error('Detalhamento ART divergente');
  return {versao:c.versao,criado:c.criado,inicio,fim,opcoes,anos:[...new Set(base.map(r=>r.data.slice(0,4)))].sort(),detalhe:extra,total:finish(total),grupos:[...groups.values()].map(({v,...d})=>({...d,...finish(v)})).sort((a,b)=>b.faturamento-a.faturamento),semUF:rows.filter(r=>r.mercado==='NACIONAL'&&!r.uf).reduce((s,r)=>s+r.linhas,0)};
 }
@@ -62,13 +70,14 @@ export async function consultarArt(p:URLSearchParams){
 const detailFields=['cliente','grupo','produto','referencia','pedido'] as const;
 type DetailField=typeof detailFields[number];
 // Read only requested columns; do not cache individual customer/order data indefinitely.
-async function detalhar(c:Awaited<ReturnType<typeof load>>,p:URLSearchParams,field:DetailField,inicio:string,fim:string){
+async function detalhar(c:Awaited<ReturnType<typeof load>>,p:URLSearchParams,field:DetailField,inicio:string,fim:string,reps:Set<string>|null){
  const buf=await artBuffer(c.snapshot,'ART_PEDIDOS.parquet');
  const columns=[...dims,field,...metrics.filter(k=>!['linhas','linhas_simulaveis','receita_bruta_simulavel','receita_liquida_simulavel','lucro_bi_simulavel','frete_bi_simulavel'].includes(k))];
  const raw=await parquetReadObjects({file:new Uint8Array(buf).buffer,compressors,columns:[...new Set(columns)]});
  const filters=dims.filter(k=>k!=='data');
  const groups=new Map<string,Record<Metric,number>>();const total=empty();
  for(const r of raw){
+  if(!artNoEscopo(r,reps))continue;
   if((inicio&&String(r.data)<inicio)||(fim&&String(r.data)>fim)||filters.some(k=>p.get(k)&&String(r[k]??'')!==p.get(k)))continue;
   const key=String(r[field]??'').trim();let g=groups.get(key);if(!g){g=empty();groups.set(key,g);}
   for(const k of metrics){if(['linhas','linhas_simulaveis','receita_bruta_simulavel','receita_liquida_simulavel','lucro_bi_simulavel','frete_bi_simulavel','frete_kidy','mcb_kidy','lucro_kidy'].includes(k))continue;const v=r[k];if(typeof v!=='number'||!Number.isFinite(v))throw new Error('Metrica detalhada invalida');g[k]+=v;total[k]+=v;}

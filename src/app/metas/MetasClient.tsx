@@ -349,7 +349,7 @@ export default function MetasClient() {
         });
 
         const resposta = await fetch(
-          `/api/campanha?${parametros.toString()}`,
+          `/api/campanha?visao=metas&${parametros.toString()}`,
           {
             credentials: "same-origin",
             cache: "no-store",
@@ -391,7 +391,7 @@ export default function MetasClient() {
 
   const regionais: OpcaoRegional[] =
     (dados?.filtros?.supervisores || []).map(
-      codigo => ({ codigo, nome: codigo })
+      codigo => ({ codigo, nome: codigo === "9920" ? "B2B" : codigo })
     );
 
   const representantes: OpcaoRepresentante[] =

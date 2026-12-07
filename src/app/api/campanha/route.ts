@@ -1,3 +1,4 @@
+import { ehGiselle, giselleB2B } from "@/lib/giselle-b2b";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { validarToken } from "@/lib/auth";
@@ -40,8 +41,16 @@ export async function GET(request: NextRequest) {
     if (!usuario) return NextResponse.json({ erro: "Sessao invalida" }, { status: 401 });
 
     const q = request.nextUrl.searchParams;
-    const gerencial = q.get("gerencial") === "1";
-    const projecaoIndividual = q.get("projecao") === "1";
+    const somenteMetas = q.get("visao") === "metas";
+    const giselle = ehGiselle(usuario);
+    if (giselle && (!somenteMetas || !giselleB2B(usuario))) return NextResponse.json({ erro: "Acesso restrito" }, { status: 403 });
+    const perfilMetas = String(usuario.perfil ?? "").trim().toUpperCase();
+    const gestorMetas = ["ADMIN", "ADMINISTRADOR", "DIRETOR", "GERENTE"].includes(perfilMetas);
+    const repsB2B = new Set(["264", "273", "296", "334"]);
+    const excluidos = new Set(SUPERVISORES_EXCLUIDOS);
+    if (somenteMetas) excluidos.delete("9920");
+    const gerencial = !somenteMetas && q.get("gerencial") === "1";
+    const projecaoIndividual = !somenteMetas && q.get("projecao") === "1";
     if (gerencial && !["ADMIN", "ADMINISTRADOR", "DIRETOR", "GERENTE"].includes(String(usuario.perfil ?? "").trim().toUpperCase())) {
       return NextResponse.json({ erro: "Painel restrito a gestao" }, { status: 403 });
     }
@@ -52,7 +61,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ erro: "Competencia fora do periodo da campanha" }, { status: 400 });
     }
 
-    const permitidos = await representantesPermitidos(usuario);
+    let permitidos = await representantesPermitidos(usuario);
+    if (somenteMetas && giselle) permitidos = [...repsB2B];
+    else if (somenteMetas && gestorMetas && permitidos !== null) permitidos = [...new Set([...permitidos, ...repsB2B])];
     if (permitidos !== null && permitidos.length === 0) {
       return NextResponse.json({ erro: "Sem representantes autorizados" }, { status: 403 });
     }
@@ -60,8 +71,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ erro: "Representante fora do seu escopo" }, { status: 403 });
     }
 
-    const regionais = await regionaisPermitidas(usuario);
-    if (supervisor && regionais !== null && !regionais.has(supervisor)) {
+    let regionais = await regionaisPermitidas(usuario);
+    if (somenteMetas && giselle) regionais = new Set(["9920"]);
+    else if (somenteMetas && gestorMetas && regionais !== null) regionais = new Set([...regionais, "9920"]);
+    if (supervisor && regionais !== null && !regionais.has(supervisor) && !(somenteMetas && ["REPRESENTANTE", "REP"].includes(perfilMetas))) {
       return NextResponse.json({ erro: "Supervisor fora do seu escopo" }, { status: 403 });
     }
 
@@ -70,7 +83,8 @@ export async function GET(request: NextRequest) {
     const cadastroVisivel = [...mapaOficial.cadastro.values()]
       .filter(r =>
         r.ativo &&
-        !SUPERVISORES_EXCLUIDOS.has(cod(r.codigo_supervisor)) &&
+        !excluidos.has(cod(r.codigo_supervisor)) &&
+        (!somenteMetas || cod(r.codigo_supervisor) !== "9920" || (repsB2B.has(cod(r.codigo_rep)) && (gestorMetas || ["REPRESENTANTE", "REP"].includes(perfilMetas)))) &&
         Boolean(cod(r.codigo_supervisor)) &&
         (permitidos === null || permitidos.includes(cod(r.codigo_rep))) &&
         (
@@ -215,7 +229,7 @@ export async function GET(request: NextRequest) {
         oficial?.codigo_supervisor || linha.codigo_supervisor
       );
 
-      return !SUPERVISORES_EXCLUIDOS.has(sup);
+      return !excluidos.has(sup) && (!somenteMetas || sup !== "9920" || oficiais.has(rep));
     });
     console.log("[CAMPANHA REALIZADOS MENSAIS]", {
       competencia, modalidadesAtivas: [...modAtivas],
@@ -384,6 +398,15 @@ export async function GET(request: NextRequest) {
         pontosConcedidos: 0
       };
     });
+    // Metas comerciais nao executam consultas de premiacao, treinamentos ou reativacao.
+    if (somenteMetas) {
+      const opcoes = cadastroVisivel.filter(r => !supervisor || cod(r.codigo_supervisor) === supervisor)
+        .map(r => ({ codigo: cod(r.codigo_rep), nome: r.nome_rep || cod(r.codigo_rep) }))
+        .sort((a,b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      return NextResponse.json({ competencia, filtros: { supervisor, representante, supervisores: supervisoresDisponiveis, representantes: opcoes },
+        indicadores: indicadores.map(({chave, metaPares, metaValor, realizadoPares, realizadoValor}) => ({chave, metaPares, metaValor, realizadoPares, realizadoValor}))
+      }, {headers:{"Cache-Control":"private, no-store"}});
+    }
     // Pontos de treinamento: apenas registros oficiais homologados, sem testes.
     // A pontuacao global da campanha continua bloqueada ate as outras categorias estarem homologadas.
     const {base: hBase, headers: hHeaders} = credenciais();

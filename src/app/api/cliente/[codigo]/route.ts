@@ -1,3 +1,5 @@
+import { ehGiselle, giselleB2B } from "@/lib/giselle-b2b";
+import { representantesPermitidos } from "@/lib/escopo-acesso";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { validarToken } from "@/lib/auth";
@@ -28,7 +30,13 @@ export async function GET(
     let c = carteira;
     let v = vendas;
 
-    if (perfil === "REPRESENTANTE") {
+    if (ehGiselle(u)) {
+      if (!giselleB2B(u)) return NextResponse.json({erro:"Acesso restrito"},{status:403});
+      const reps = new Set(await representantesPermitidos(u) ?? []);
+      const permitido = (x:{rep?:unknown}) => reps.has(String(x.rep??"").trim().replace(/\.0+$/, ""));
+      c = c.filter(x=>permitido(x) && String(x.sup??"").trim().replace(/\.0+$/, "")==="9920");
+      v = v.filter(permitido);
+    } else if (perfil === "REPRESENTANTE") {
       c = c.filter((x) => x.rep === repLogin);
       v = v.filter((x) => x.rep === repLogin);
     }

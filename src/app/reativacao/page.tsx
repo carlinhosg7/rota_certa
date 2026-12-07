@@ -1,3 +1,5 @@
+import { ehGiselle, giselleB2B } from "@/lib/giselle-b2b";
+import { representantesPermitidos } from "@/lib/escopo-acesso";
 import "server-only";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -321,7 +323,14 @@ export default async function RankingReativacao({
   let clientes = base.clientes as Cliente[];
 
   // Segurança aplicada antes de qualquer filtro solicitado.
-  if (perfil === "REPRESENTANTE") {
+  if (ehGiselle(usuario)) {
+    if (!giselleB2B(usuario)) redirect("/dashboard");
+    const reps = new Set(await representantesPermitidos(usuario) ?? []);
+    if ((filtroSup && filtroSup !== "9920") || (filtroRep && !reps.has(filtroRep))) redirect("/reativacao");
+    clientes = clientes.filter(c => c.supervisores?.some(s => codigo(s.codigo)==="9920") && c.representanteAtual?.some(r=>reps.has(codigo(r.codigo)))).map(c=>({
+      ...c, supervisores:c.supervisores?.filter(s=>codigo(s.codigo)==="9920"), representanteAtual:c.representanteAtual?.filter(r=>reps.has(codigo(r.codigo)))
+    }));
+  } else if (perfil === "REPRESENTANTE") {
     clientes = clientes.filter(c =>
       c.representanteAtual?.some(
         r => codigo(r.codigo) === repLogin

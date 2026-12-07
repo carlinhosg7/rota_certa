@@ -61,6 +61,7 @@ export default function Sidebar({ nome, perfil, usuario }: Props) {
     router.refresh();
   }
 
+  const ehGiselle = usuario.trim().toLowerCase() === "giselle";
   const itens = [
     { titulo: "Mapa de Oportunidades", href: "/venda-mais#planejamento", rota: "/venda-mais" },
     { titulo: "Mapeamento Comercial", href: "/mapeamento", rota: "/mapeamento" },
@@ -73,7 +74,8 @@ export default function Sidebar({ nome, perfil, usuario }: Props) {
     { titulo: "Gestão de Atendimentos", href: "/gestao-atendimentos", rota: "/gestao-atendimentos" },
     { titulo: "Gestão de Carteira 2027", href: "/carteira", rota: "/carteira" },
     { titulo: "Carteira 02 por Representante", href: "/carteira/por-representante", rota: "/carteira/por-representante" }
-  ].filter(item => (item.rota !== "/mapeamento" && item.rota !== "/art") ||
+  ].filter(item => !ehGiselle || !["/campanha", "/share", "/carteira/por-representante"].includes(item.rota))
+    .filter(item => ehGiselle || (item.rota !== "/mapeamento" && item.rota !== "/art") ||
     (
       ["ADMIN", "ADMINISTRADOR", "DIRETOR"].includes(perfil.trim().toUpperCase()) ||
       (

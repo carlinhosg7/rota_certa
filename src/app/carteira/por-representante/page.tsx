@@ -1,3 +1,4 @@
+import { ehGiselle } from "@/lib/giselle-b2b";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -25,6 +26,7 @@ export default async function Carteira02PorRepresentante() {
   const sessao = await validarToken(token);
 
   if (!sessao) redirect("/");
+  if (ehGiselle(sessao)) redirect("/dashboard");
 
   const perfil = String(sessao.perfil ?? "").toUpperCase();
   const repLogin = codigo(

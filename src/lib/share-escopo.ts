@@ -1,4 +1,5 @@
-﻿import "server-only";
+import { ehGiselle } from "@/lib/giselle-b2b";
+import "server-only";
 
 import type { JWTPayload } from "jose";
 
@@ -21,6 +22,7 @@ function codigo(valor: unknown): string {
 export async function obterEscopoShare(
   usuario: JWTPayload
 ): Promise<EscopoShare> {
+  if (ehGiselle(usuario)) return { nacional: false, representantes: new Set() };
   if (acessoGlobal(usuario)) {
     return {
       nacional: true,

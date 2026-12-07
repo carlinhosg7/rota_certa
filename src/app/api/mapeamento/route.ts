@@ -1,3 +1,4 @@
+import { giselleB2B } from '@/lib/giselle-b2b';
 import {carregarRepresentantesMapeamento} from '@/lib/mapeamento-representantes-cache';
 import {lerMapeamentoCache} from '@/lib/mapeamento-cache';
 import {NextRequest,NextResponse} from 'next/server';
@@ -28,7 +29,7 @@ export async function GET(req:NextRequest) {
   const token=(await cookies()).get('kidy_session')?.value;
   const u=token?await medir("AUTENTICACAO",()=>validarToken(token)):null;
   if(!u)return NextResponse.json({erro:'Não autenticado'},{status:401});
-  if(!acessoGlobal(u))return NextResponse.json({erro:'Acesso restrito a usuarios autorizados'},{status:403});
+  if((!acessoGlobal(u) && !giselleB2B(u)))return NextResponse.json({erro:'Acesso restrito a usuarios autorizados'},{status:403});
   // O cache agregado nao permite isolar clientes individualmente designados a prepostos.
   // Negar em vez de revelar indicadores de toda a carteira do titular.
   const perfil=String(u.perfil||'').toUpperCase();

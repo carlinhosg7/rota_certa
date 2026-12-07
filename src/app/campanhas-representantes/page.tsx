@@ -1,3 +1,4 @@
+import { ehGiselle } from "@/lib/giselle-b2b";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { validarToken } from "@/lib/auth";
@@ -12,6 +13,7 @@ export default async function CampanhasRepresentantesPage() {
   const usuario = await validarToken(token);
 
   if (!usuario) redirect("/");
+  if (ehGiselle(usuario)) redirect("/dashboard");
 
   const nome = String(usuario.nome || usuario.usuario || "Usuario");
   const perfil = String(usuario.perfil || "").toUpperCase();

@@ -1,3 +1,4 @@
+import { clienteSafetechPermitido } from "@/lib/safetech-carteira";
 import {
   buscarVendasCliente360,
   buscarVendasClientes360,
@@ -22,7 +23,7 @@ import GestaoReativacao from "@/components/GestaoReativacao";
 import ExportarCliente360PDF from "@/components/ExportarCliente360PDF";
 import ClassificacaoCliente from "@/components/ClassificacaoCliente";
 import { obterClassificacoes } from "@/lib/classificacoes-db";
-import { carregarCarteira2027 } from "@/lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 import type { CodigoClassificacao } from "@/lib/classificacoes";
 import {
   carregarCarteiraOficial360,
@@ -83,6 +84,7 @@ export default async function ClientePage({ params }: Props) {
 
   const inicioDados = performance.now();
   const codigoLimpo = cleanCode(codigo);
+  if (!(await clienteSafetechPermitido(codigoLimpo))) notFound();
 
   // Validacao de acesso antes de carregar dados comerciais.
   if (!acessoGlobal(usuario)) {

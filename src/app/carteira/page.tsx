@@ -1,8 +1,9 @@
+import FiltroSafetech from "@/components/FiltroSafetech";
 import { obterHierarquiaComercial } from "@/lib/hierarquia-comercial-filtros";
 import { listarPrepostosParaFiltro, carregarCodigosClientesPreposto } from "@/lib/prepostos-filtro-carteira";
 import { listarGerentesRegionais } from "@/lib/carteira-gerentes";
 import { acessoGlobal, regionaisPermitidas, representantesPermitidos } from "@/lib/escopo-acesso";
-import { carregarCarteira2027 } from "../../lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 import "server-only";
 
 import fs from "node:fs/promises";
@@ -448,6 +449,7 @@ export default async function CarteiraPage({
               INTELIGÊNCIA COMERCIAL 2027
             </span>
             <h1>Gestão de Carteira</h1>
+            <FiltroSafetech sessao={sessao} />
             <p>
               Carteira Ativa, Reativação e oportunidades comerciais
             </p>

@@ -3,7 +3,7 @@ import * as XLSX from "xlsx";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { validarToken } from "@/lib/auth";
-import { carregarCarteira2027 } from "@/lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 import { acessoGlobal, regionaisPermitidas, representantesPermitidos } from "@/lib/escopo-acesso";
 import { carregarMapaRepresentantes, normalizarRepresentante } from "@/lib/representantes-oficiais";
 import { obterEscopoPrepostoCarteira, carregarClientesDoPreposto } from "@/lib/escopo-preposto-carteira";

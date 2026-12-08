@@ -8,7 +8,7 @@ import Sidebar from "@/components/Sidebar";
 import { obterHierarquiaComercial } from "@/lib/hierarquia-comercial-filtros";
 import { validarToken } from "@/lib/auth";
 import { cleanCode } from "@/lib/comercial-data";
-import { carregarCarteira2027 } from "@/lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validarToken } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
-import { carregarCarteira2027 } from "@/lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 import { representantesPermitidos } from "@/lib/escopo-acesso";
 import {
   carregarMapaRepresentantes,

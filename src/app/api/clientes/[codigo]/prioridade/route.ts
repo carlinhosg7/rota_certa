@@ -6,7 +6,7 @@ import { validarToken } from "@/lib/auth";
 import { getData, cleanCode } from "@/lib/comercial-data";
 import { salvarPrioridade, validarPrioridade } from "@/lib/prioridade-cliente-db";
 
-import { carregarCarteira2027 } from "@/lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 
 export const runtime = "nodejs";
 export async function PUT(req: Request, { params }: { params: Promise<{ codigo: string }> }) {

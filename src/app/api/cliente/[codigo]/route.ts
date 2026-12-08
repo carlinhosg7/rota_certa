@@ -1,3 +1,4 @@
+import { clienteSafetechPermitido } from "@/lib/safetech-carteira";
 import { ehGiselle, giselleB2B } from "@/lib/giselle-b2b";
 import { representantesPermitidos } from "@/lib/escopo-acesso";
 import { NextRequest, NextResponse } from "next/server";
@@ -22,6 +23,13 @@ export async function GET(
     const { codigo } = await context.params;
     const codigoCliente = decodeURIComponent(String(codigo || "")).trim();
     if (!codigoCliente) return NextResponse.json({ erro: "Cliente inválido" }, { status: 400 });
+
+    if (!(await clienteSafetechPermitido(codigoCliente))) {
+      return NextResponse.json(
+        { erro: "Cliente nao encontrado ou sem permissao de acesso." },
+        { status: 404 }
+      );
+    }
 
     const { carteira, vendas } = await getData();
     const perfil = String(u.perfil || "").toUpperCase();

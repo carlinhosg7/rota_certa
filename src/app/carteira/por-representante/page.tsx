@@ -8,7 +8,7 @@ import {
   regionaisPermitidas,
   representantesPermitidos
 } from "@/lib/escopo-acesso";
-import { carregarCarteira2027 } from "@/lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 import { carregarMapaRepresentantes, normalizarRepresentante } from "@/lib/representantes-oficiais";
 import Carteira02Gestao from "@/components/Carteira02Gestao";
 

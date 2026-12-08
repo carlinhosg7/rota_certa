@@ -1,4 +1,4 @@
-import { carregarCarteira2027 } from "../../../lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 import { obterHierarquiaComercial } from "@/lib/hierarquia-comercial-filtros";
 import { listarGerentesRegionais } from "../../../lib/carteira-gerentes";
 import "server-only";

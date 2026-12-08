@@ -1,10 +1,11 @@
+import { escopoSafetech, codigoNoEscopoSafetech } from "@/lib/safetech-carteira";
 import { NextRequest, NextResponse } from 'next/server';
 import { validarToken } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { acessoGlobal, representantesPermitidos, regionaisPermitidas } from '@/lib/escopo-acesso';
 import { obterEscopoPrepostoCarteira } from '@/lib/escopo-preposto-carteira';
 import { carregarMapaRepresentantes, normalizarRepresentante } from '@/lib/representantes-oficiais';
-import { carregarCarteira2027 } from '@/lib/carteira-2027-data';
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 import { lerMapeamentoCache } from '@/lib/mapeamento-cache';
 import type { MunicipioMapeado } from '@/lib/mapeamento-tipos';
 
@@ -74,8 +75,9 @@ export async function GET(req: NextRequest) {
    if((data??[]).length>=1000)throw Error('Baseline retornou registros em excesso.');
    for(const x of data??[])elegiveis.add(cod(x.codigo_cliente));
   }
+  const safetech=await escopoSafetech();
   const agrupados=new Map<string,Evento[]>();
-  for(const e of eventos){const id=cod(e.codigo_cliente);if(!elegiveis.has(id))continue;const a=agrupados.get(id)??[];a.push(e);agrupados.set(id,a);}
+  for(const e of eventos){const id=cod(e.codigo_cliente);if(!elegiveis.has(id)||!codigoNoEscopoSafetech(safetech,id))continue;const a=agrupados.get(id)??[];a.push(e);agrupados.set(id,a);}
   const unicos:Real[]=[];
   for(const [cliente,es] of agrupados){
    es.sort((a,b)=>a.data_compra.localeCompare(b.data_compra));
@@ -122,6 +124,6 @@ export async function GET(req: NextRequest) {
   if(compErro)throw compErro;
   const mesesConsiderados=MESES.filter(m=>(competencia==='ACUMULADO'||m===competencia)&&m<=ate);
   const homologado=mesesConsiderados.length>0&&mesesConsiderados.every(m=>(competencias??[]).some(c=>c.competencia===m&&cod(c.status).toUpperCase()==='VALIDADO'));
-  return NextResponse.json({competencia,meta,total,confirmados,atingimento:meta&&meta>0?100*total/meta:null,faltam:meta===null?null:Math.max(0,meta-total),municipios,semGeo,avisoMapa,regionais:rank('sup'),representantes:rank('rep'),filtros:{supervisores:sups,representantes:reps},ultimaCompra:realizados.reduce((a,e)=>e.data>a?e.data:a,''),ultimaFonte:eventos.reduce((a,e)=>e.data_compra>a?e.data_compra:a,''),atualizadoEm:new Date().toISOString(),homologado,fonteMeta:'Meta: META REATIVICAO.xlsx (espelho Supabase)',aviso:'Detecções de compra na campanha, clientes únicos pela primeira ocorrência; não equivalem a pontuação homologada.'},{headers:{'Cache-Control':'private, no-store'}});
+  return NextResponse.json({competencia,meta,total,confirmados,atingimento:meta&&meta>0?100*total/meta:null,faltam:meta===null?null:Math.max(0,meta-total),municipios,semGeo,avisoMapa,regionais:rank('sup'),representantes:rank('rep'),filtros:{supervisores:sups,representantes:reps},ultimaCompra:realizados.reduce((a,e)=>e.data>a?e.data:a,''),ultimaFonte:eventos.filter(e=>codigoNoEscopoSafetech(safetech,e.codigo_cliente)).reduce((a,e)=>e.data_compra>a?e.data_compra:a,''),atualizadoEm:new Date().toISOString(),homologado,fonteMeta:'Meta: META REATIVICAO.xlsx (espelho Supabase)',aviso:'Detecções de compra na campanha, clientes únicos pela primeira ocorrência; não equivalem a pontuação homologada.'},{headers:{'Cache-Control':'private, no-store'}});
  }catch(e){console.error('[REATIVACAO DASHBOARD]',e);return erro('Não foi possível consultar o painel de reativação. Verifique os logs do servidor.',500);}
 }

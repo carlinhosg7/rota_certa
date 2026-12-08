@@ -1,3 +1,4 @@
+import { clienteSafetechPermitido } from "@/lib/safetech-carteira";
 import { ehGiselle, giselleB2B } from "@/lib/giselle-b2b";
 import { representantesPermitidos } from "@/lib/escopo-acesso";
 import { carregarCarteira2027 } from "@/lib/carteira-2027-data";
@@ -13,6 +14,10 @@ export async function clienteAutorizado(
   codigoCliente: string,
   usuario: UsuarioGestao
 ) {
+  if (!(await clienteSafetechPermitido(codigoCliente))) {
+    return null;
+  }
+
   const carteira = await carregarCarteira2027();
 
   const cliente = carteira.clientes.find(

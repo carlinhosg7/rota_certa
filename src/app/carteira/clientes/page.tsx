@@ -1,4 +1,4 @@
-import { carregarCarteira2027 } from "../../../lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 import { listarPrepostosParaFiltro, carregarCodigosClientesPreposto } from "@/lib/prepostos-filtro-carteira";
 import "server-only";
 

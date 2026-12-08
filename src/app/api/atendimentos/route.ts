@@ -1,9 +1,10 @@
+import { escopoSafetech, codigoNoEscopoSafetech } from "@/lib/safetech-carteira";
 import { NextRequest, NextResponse } from "next/server";
 
 import { validarToken } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { representantesPermitidos } from "@/lib/escopo-acesso";
-import { carregarCarteira2027 } from "@/lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -106,7 +107,9 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
 
+    const safetech = await escopoSafetech();
     const cliente = texto(searchParams.get("cliente"), 50);
+    if (cliente && !codigoNoEscopoSafetech(safetech,cliente)) return NextResponse.json({ sucesso: false, erro: "Cliente fora do acesso." }, { status: 403 });
     const representante = texto(searchParams.get("representante"), 50);
 
     let query = supabase
@@ -154,7 +157,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       sucesso: true,
-      atendimentos: data ?? [],
+      atendimentos: (data ?? []).filter(x => codigoNoEscopoSafetech(safetech,x.codigo_cliente)),
     });
   } catch (error) {
     console.error("[ATENDIMENTOS][GET]", error);

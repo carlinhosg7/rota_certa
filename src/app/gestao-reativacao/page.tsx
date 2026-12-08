@@ -7,7 +7,7 @@ import {
   representantesPermitidos,
 } from "@/lib/escopo-acesso";
 import { supabase } from "@/lib/supabase";
-import { carregarCarteira2027 } from "@/lib/carteira-2027-data";
+import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 import { carregarMapaRepresentantes, normalizarRepresentante } from "@/lib/representantes-oficiais";
 import Sidebar from "@/components/Sidebar";
 import DashboardReativacao from "@/components/DashboardReativacao";

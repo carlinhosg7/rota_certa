@@ -1,3 +1,4 @@
+import { escopoSafetech, codigoNoEscopoSafetech } from "@/lib/safetech-carteira";
 import { NextRequest, NextResponse } from "next/server";
 import { validarToken } from "@/lib/auth";
 import { representantesPermitidos, regionaisPermitidas } from "@/lib/escopo-acesso";
@@ -32,7 +33,9 @@ export async function GET(req:NextRequest){
    if((data??[]).length<1000)break;
    if(inicio>=19000)throw Error("Limite de histórico atingido");
   }
+  const safetech=await escopoSafetech();
   const elegiveis=linhas.filter(x=>{
+   if (!codigoNoEscopoSafetech(safetech,x.codigo_cliente)) return false;
    const r=codigos(x.representantes),s=codigos(x.supervisores);
    return (permitidos===null||r.some(a=>permitidos.includes(a))) &&
      (regionais===null||s.some(a=>regionais.has(a))) &&
@@ -68,6 +71,7 @@ export async function GET(req:NextRequest){
 
   const elegiveisPorCodigo = new Map(linhas.map(x => [codigo(x.codigo_cliente), x]));
   const eventosVisiveis = eventos.filter(e => {
+    if (!codigoNoEscopoSafetech(safetech,e.codigo_cliente)) return false;
     if (!elegiveisPorCodigo.has(codigo(e.codigo_cliente))) return false;
     const r = codigo(e.codigo_representante), s = codigo(e.codigo_supervisor);
     return (permitidos === null || permitidos.includes(r)) &&

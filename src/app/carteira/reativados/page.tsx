@@ -1,3 +1,4 @@
+import { escopoSafetech, codigoNoEscopoSafetech } from "@/lib/safetech-carteira";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -62,7 +63,9 @@ export default async function Reativados({searchParams}:{searchParams:Promise<{s
     registros.push(...((data??[]) as Historico[]));
     if((data??[]).length<1000)break;
   }
+  const safetech = await escopoSafetech();
   const listagem=registros.filter(x=>{
+    if (!codigoNoEscopoSafetech(safetech,x.codigo_cliente)) return false;
     const r=vinculos(x.representantes),s=vinculos(x.supervisores);
     return (permitidos===null||r.some(z=>permitidos.includes(z)))&&
       (regionais===null||s.some(z=>regionais.has(z)))&&
@@ -99,6 +102,7 @@ export default async function Reativados({searchParams}:{searchParams:Promise<{s
   }
 
   const detectadosVisiveis = eventosDetectados.filter(e => {
+    if (!codigoNoEscopoSafetech(safetech,e.codigo_cliente)) return false;
     const r = codigo(e.codigo_representante);
     const s = codigo(e.codigo_supervisor);
 

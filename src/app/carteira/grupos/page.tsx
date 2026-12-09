@@ -1,3 +1,4 @@
+import { chaveGrupoCarteira, nomeGrupoCarteira } from "@/lib/carteira-02-grupos-regra";
 import { carregarCarteiraSafetech as carregarCarteira2027 } from "@/lib/safetech-carteira";
 import { obterHierarquiaComercial } from "@/lib/hierarquia-comercial-filtros";
 import { listarGerentesRegionais } from "../../../lib/carteira-gerentes";
@@ -29,6 +30,8 @@ type Cliente = {
   razaoSocial?: string;
   cnpj?: string;
   grupoCliente?: string;
+  codigoGrupoCliente?: string;
+  flags?: string[];
   carteira?: string;
   situacao?: string;
   faixa?: string;
@@ -307,10 +310,10 @@ export default async function VisaoGrupos({ searchParams }: Props) {
   const mapa = new Map<string, Grupo>();
 
   for (const cliente of clientes) {
-    const nomeGrupo = texto(cliente.grupoCliente);
+    const nomeGrupo = nomeGrupoCarteira(cliente);
     if (!nomeGrupo) continue;
 
-    const chave = nomeGrupo;
+    const chave = chaveGrupoCarteira(cliente);
     let grupo = mapa.get(chave);
 
     if (!grupo) {
@@ -363,25 +366,10 @@ export default async function VisaoGrupos({ searchParams }: Props) {
   type SituacaoGrupo = "ATIVA" | "REATIVACAO" | "PENDENTE";
 
   function situacaoGrupo(g: Grupo): SituacaoGrupo {
-    let temData = false;
-
-    for (const c of g.clientes) {
-      const data = texto(c.ultimaCompra).slice(0, 10);
-      const meses = mesesDesdeCompra(data);
-
-      if (meses === null) continue;
-
-      temData = true;
-
-      // Regra de 24 meses: compara a data, nao apenas o mes.
-      if (data >= corteUTC.toISOString().slice(0, 10)) {
-        return "ATIVA";
-      }
-    }
-
-    return temData ? "REATIVACAO" : "PENDENTE";
+    if (g.clientes.some(c => c.situacao === "ATIVA" || c.flags?.includes("GRUPO_COM_FATURAMENTO_RECENTE"))) return "ATIVA";
+    if (g.clientes.some(c => c.situacao === "REATIVACAO")) return "REATIVACAO";
+    return "PENDENTE";
   }
-
   function faixaGrupo(g: Grupo): string {
     const datas = g.clientes
       .map(c => texto(c.ultimaCompra).slice(0, 10))

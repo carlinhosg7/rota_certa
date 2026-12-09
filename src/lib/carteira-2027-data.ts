@@ -1,3 +1,4 @@
+import { aplicarRegraReativacaoGrupos } from "./carteira-02-grupos";
 import { aplicarRepresentantesAtuaisCarteira, prepararFontesOficiaisCarteira } from "./carteira-representantes-atuais";
 import { aplicarRegraGrupoCarioca } from "./carteira-2027-regra-carioca";
 import {
@@ -506,7 +507,7 @@ export async function carregarCarteira2027(): Promise<ResultadoCarteira2027> {
   if (process.env.KIDY_SI_CACHE_PREVIEW === "1") {
     try {
       const { lerCarteiraCachePreview } = await import("./kidy-si-cache-leitura");
-      return await lerCarteiraCachePreview();
+      return await aplicarRegraReativacaoGrupos(await lerCarteiraCachePreview());
     } catch (erro) {
       console.error("[SI CACHE] Carteira nao disponivel; usando fonte oficial:", erro);
     }
@@ -536,7 +537,7 @@ export async function carregarCarteira2027(): Promise<ResultadoCarteira2027> {
         await aplicarRepresentantesAtuaisCarteira(snapshot, fontesOficiais);
 
       // A regra Carioca deve ser aplicada por ultimo.
-      const resultado = await aplicarRegraGrupoCarioca(carteiraAtualizada);
+      const resultado = await aplicarRegraReativacaoGrupos(await aplicarRegraGrupoCarioca(carteiraAtualizada));
 
       cacheSupabase = {
         expira: Date.now() + 30 * 60 * 1000,

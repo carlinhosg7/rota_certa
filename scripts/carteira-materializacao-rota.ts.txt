@@ -1,0 +1,107 @@
+import "server-only";
+import { NextRequest, NextResponse } from "next/server";
+import { readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { carregarCarteira2027, carregarCarteira2027Origem } from "@/lib/carteira-2027-data";
+import { gravarCarteiraMaterializada, lerListaSafetechMaterializada } from "@/lib/carteira-materializada";
+import { chaveGrupoCarteira, codigoV5 } from "@/lib/carteira-02-grupos-regra";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const hash = (v: Buffer) => createHash("sha256").update(v).digest("hex");
+const hojeSP = () => new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+function autorizado(req: NextRequest) {
+  const a = Buffer.from(process.env.KIDY_MATERIALIZAR_V5_TOKEN || "");
+  const b = Buffer.from(req.headers.get("x-export-token") || "");
+  return process.platform === "win32" && process.env.KIDY_MATERIALIZAR_V5_LOCAL === "1" && a.length >= 32 && a.length === b.length && timingSafeEqual(a, b);
+}
+function linhas(base: Awaited<ReturnType<typeof carregarCarteira2027>>, ids: ReadonlySet<string>) {
+  const clientes = base.clientes.filter(c => ids.has(codigoV5(c.codigoCliente)) && c.situacao === "REATIVACAO" && String(c.situacaoEmpresa ?? "").trim().toUpperCase() !== "BAIXADA");
+  if (clientes.some(c => c.representanteAtual?.length !== 1)) throw Error("Cliente elegivel sem representante unico");
+  const rows = clientes.map(c => [codigoV5(c.codigoCliente), codigoV5(c.representanteAtual[0].codigo), chaveGrupoCarteira(c)]);
+  if (new Set(rows.map(r => r[0])).size !== rows.length || !rows.length) throw Error("Carteira SAFETECH vazia/duplicada");
+  return rows;
+}
+const comparar = (a: string[][], b: string[][]) => {
+  const x = new Set(a.map(r=>JSON.stringify(r))), y = new Set(b.map(r=>JSON.stringify(r)));
+  const faltam = [...x].filter(k=>!y.has(k)), sobram = [...y].filter(k=>!x.has(k));
+  if (faltam.length || sobram.length || a.length !== b.length || x.size !== a.length || y.size !== b.length) throw Error(`Divergencia de cliente/representante/grupo: faltam=${faltam.length} sobram=${sobram.length}`);
+};
+export async function POST(req: NextRequest) {
+  if (!autorizado(req)) return new NextResponse(null, { status: 403 });
+  const inicio = Date.now();
+  try {
+    const pasta = process.env.KIDY_MATERIALIZAR_V5_BASE;
+    if (!pasta) throw Error("Pasta local nao informada");
+    const lista = join(pasta, "SAFETECH_CODIGOS_PRIVADOS.json");
+    const indice = join(pasta, "KIDY_CARTEIRA02_INDICE_V5_PRIVADO.json");
+    const atual = join(pasta, "CARTEIRA CLIENTES ATUAL.xlsx");
+    const arquivos = [lista, indice, atual];
+    const versao = async () => Promise.all(arquivos.map(async p => { const s = await stat(p); return [s.size,s.mtimeMs]; }));
+    const antes = JSON.stringify(await versao());
+    const listaBytes = await readFile(lista);
+    const raw = JSON.parse(listaBytes.toString("utf8").replace(/^\uFEFF/, ""));
+    if (!Array.isArray(raw) || raw.length !== 11512) throw Error("Lista SAFETECH invalida");
+    const safetech: string[] = raw.map(codigoV5);
+    const ids = new Set(safetech);
+    if (ids.size !== 11512 || safetech.some(x => !/^\d+$/.test(x))) throw Error("Lista SAFETECH invalida");
+    const indiceBytes = await readFile(indice);
+    const ind = JSON.parse(indiceBytes.toString("utf8").replace(/^\uFEFF/, ""));
+    if (ind.referencia !== hojeSP()) throw Error("Indice nao foi validado na data de hoje; versao ativa preservada");
+    const origem = await carregarCarteira2027Origem();
+    // Excluir exclusivamente a linha de totalizacao, nunca clientes reais.
+    const totalizadores = origem.clientes.filter(c => codigoV5(c.codigoCliente).toUpperCase() === "TOTAL GERAL");
+    if (totalizadores.length > 1) throw Error("Materializacao V5: mais de um Total Geral; revisar fonte");
+    const clientes = origem.clientes.filter(c => codigoV5(c.codigoCliente).toUpperCase() !== "TOTAL GERAL");
+    const codigos = clientes.map(c => codigoV5(c.codigoCliente));
+    const invalidos = codigos.filter(c => !/^\d+$/.test(c));
+    const vistos = new Set<string>();
+    const duplicados = codigos.filter(c => { if (vistos.has(c)) return true; vistos.add(c); return false; });
+    if (invalidos.length || duplicados.length) throw Error("Materializacao V5: invalidos=" + JSON.stringify(invalidos) + "; duplicados=" + JSON.stringify(duplicados));
+    const qtd = (f: (c: typeof clientes[number]) => boolean) => clientes.filter(f).length;
+    const carteira: Awaited<ReturnType<typeof carregarCarteira2027Origem>> = { clientes, resumo: { ...origem.resumo,
+      totalClientes: clientes.length,
+      gruposDistintos: new Set(clientes.map(c => String(c.grupoCliente ?? "").trim().toUpperCase()).filter(Boolean)).size,
+      ativa: qtd(c => c.situacao === "ATIVA"),
+      reativacao: qtd(c => c.situacao === "REATIVACAO"),
+      pendenteQualificacao: qtd(c => c.situacao === "PENDENTE_QUALIFICACAO"),
+      faixas: { meses25a36: qtd(c => c.faixa === "25_A_36_MESES"), meses37a60: qtd(c => c.faixa === "37_A_60_MESES"), acima60: qtd(c => c.faixa === "ACIMA_60_MESES") },
+      bloqueados: qtd(c => c.bloqueadoFinanceiro), comLimiteDisponivel: qtd(c => c.limiteDisponivel > 0),
+      multiplosRepresentantes: qtd(c => (c.representantes ?? []).length > 1),
+      cadastroDivergente: qtd(c => (c.flags ?? []).includes("CADASTRO_A_VALIDAR")),
+      linhasTotalizacaoRemovidas: totalizadores.length,
+    } };
+    console.info(`[PREVALIDACAO V5] origem=${origem.clientes.length}; totalizadores=${totalizadores.length}; clientes=${clientes.length}; invalidos=0; duplicados=0`);
+    if (carteira.resumo.referenciaRegraGruposV5 !== ind.referencia) throw Error("Referencias da carteira e do indice divergem");
+    const rows = linhas(carteira, ids);
+    if (rows.length < 100) throw Error("Quantidade SAFETECH suspeita; carga recusada");
+    const ref = process.env.KIDY_MATERIALIZAR_V5_REFERENCIA;
+    if (ref) {
+      if (ind.referencia !== "2026-12-09") throw Error("A referencia V5 inicial pertence a 09/12/2026; gerar nova referencia se as fontes mudaram");
+      const esperado = JSON.parse((await readFile(ref,"utf8")).replace(/^\uFEFF/, "")) as string[][];
+      comparar(esperado, rows);
+      if (rows.length !== 1998 || new Set(rows.map(r=>JSON.stringify(r.slice(1)))).size !== 1729 || rows.some(r=>r[1]==="368")) throw Error("Totais V5 divergentes");
+    }
+    if (antes !== JSON.stringify(await versao()) || hash(indiceBytes) !== hash(await readFile(indice)) || hash(listaBytes) !== hash(await readFile(lista))) throw Error("Fontes alteradas durante processamento; versao anterior preservada");
+    // Se o volume variar excessivamente de um ciclo para outro, exigir revisao manual.
+    if (!ref) {
+      const anterior = await carregarCarteira2027();
+      const idsAnteriores = await lerListaSafetechMaterializada();
+      const n = linhas(anterior, idsAnteriores).length;
+      if (Math.abs(rows.length-n) > Math.max(100, n*0.20)) throw Error(`Variacao SAFETECH acima de 20%: ${n} -> ${rows.length}; revisar antes de ativar`);
+    }
+    const publicado = await gravarCarteiraMaterializada(carteira, safetech);
+    return NextResponse.json({ sucesso: true, ...publicado, elegiveis: rows.length, gruposRep: new Set(rows.map(r=>JSON.stringify(r.slice(1)))).size, rep368: rows.filter(r=>r[1]==="368").length, processamentoMs: Date.now()-inicio }, { headers: {"Cache-Control":"no-store"} });
+  } catch(e) { console.error("[MATERIALIZADOR V5]", e); return NextResponse.json({erro:e instanceof Error?e.message:"Falha materializando"},{status:500}); }
+}
+export async function GET(req: NextRequest) {
+  if (!autorizado(req)) return new NextResponse(null, { status: 403 });
+  try {
+    const inicio = Date.now();
+    const [carteira, ids] = await Promise.all([carregarCarteira2027(), lerListaSafetechMaterializada()]);
+    const rows = linhas(carteira, ids);
+    const ref = process.env.KIDY_MATERIALIZAR_V5_REFERENCIA;
+    if (ref) comparar(JSON.parse((await readFile(ref,"utf8")).replace(/^\uFEFF/, "")), rows);
+    return NextResponse.json({ sucesso: true, referencia: carteira.resumo.referenciaRegraGruposV5, clientes: rows.length, gruposRep: new Set(rows.map(r=>JSON.stringify(r.slice(1)))).size, rep368: rows.filter(r=>r[1]==="368").length, consultaMs: Date.now()-inicio, linhas: rows }, {headers:{"Cache-Control":"no-store"}});
+  } catch(e) { console.error("[AUDITORIA MATERIALIZADA V5]", e); return NextResponse.json({erro:e instanceof Error?e.message:"Falha auditando"},{status:500}); }
+}

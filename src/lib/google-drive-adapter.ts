@@ -277,6 +277,11 @@ async function baixarDriveComCache(
 export async function lerArquivoComercial(
   nome: string
 ): Promise<Buffer> {
+  if (process.platform === "win32" && process.env.KIDY_MATERIALIZAR_V5_LOCAL === "1" && nome === "CARTEIRA CLIENTES ATUAL.xlsx") {
+    const pasta = process.env.KIDY_MATERIALIZAR_V5_BASE;
+    if (!pasta) throw Error("Materializacao V5: pasta local ausente");
+    return validarArquivo(nome, fs.readFileSync(path.join(pasta,nome)));
+  }
   const fonte = (
     process.env.KIDY_DATA_SOURCE || "github"
   ).toLowerCase();

@@ -503,7 +503,7 @@ let carregamentoSupabase:
   | Promise<ResultadoCarteira2027>
   | undefined;
 
-export async function carregarCarteira2027(): Promise<ResultadoCarteira2027> {
+export async function carregarCarteira2027Origem(): Promise<ResultadoCarteira2027> {
   if (process.env.KIDY_SI_CACHE_PREVIEW === "1") {
     try {
       const { lerCarteiraCachePreview } = await import("./kidy-si-cache-leitura");
@@ -551,4 +551,26 @@ export async function carregarCarteira2027(): Promise<ResultadoCarteira2027> {
   }
 
   return carregamentoSupabase;
+}
+
+// Requisicoes web leem exclusivamente a carteira ja classificada e persistida.
+// A funcao Origem fica reservada ao materializador local e a diagnosticos offline.
+export async function carregarCarteira2027(): Promise<ResultadoCarteira2027> {
+  const { lerCarteiraMaterializada } = await import("./carteira-materializada");
+  const { listarClientesExcluidos } = await import("./clientes-excluidos");
+  // Exclusoes administrativas continuam valendo imediatamente, mesmo entre materializacoes.
+  const [base, excluidos] = await Promise.all([lerCarteiraMaterializada(), listarClientesExcluidos()]);
+  const clientes = base.clientes.filter(c => !excluidos.has(String(c.codigoCliente ?? "").trim().replace(/\.0+$/, "")));
+  if (clientes.length === base.clientes.length) return base;
+  const qtd = (f: (c: ClienteCarteira) => boolean) => clientes.filter(f).length;
+  return { clientes, resumo: { ...base.resumo,
+    totalClientes: clientes.length,
+    gruposDistintos: new Set(clientes.map(c=>String(c.grupoCliente??"").trim().toUpperCase()).filter(Boolean)).size,
+    ativa: qtd(c=>c.situacao==="ATIVA"), reativacao: qtd(c=>c.situacao==="REATIVACAO"),
+    pendenteQualificacao: qtd(c=>c.situacao==="PENDENTE_QUALIFICACAO"),
+    faixas: {meses25a36:qtd(c=>c.faixa==="25_A_36_MESES"), meses37a60:qtd(c=>c.faixa==="37_A_60_MESES"), acima60:qtd(c=>c.faixa==="ACIMA_60_MESES")},
+    bloqueados:qtd(c=>c.bloqueadoFinanceiro), comLimiteDisponivel:qtd(c=>c.limiteDisponivel>0), multiplosRepresentantes:qtd(c=>(c.representantes??[]).length>1),
+    cadastroDivergente:qtd(c=>(c.flags??[]).includes("CADASTRO_A_VALIDAR")),
+    excluidosDaCarteira: Number(base.resumo.excluidosDaCarteira??0)+base.clientes.length-clientes.length,
+  } };
 }

@@ -1,44 +1,19 @@
 import "server-only";
-import fs from "node:fs/promises";
+import { lerListaSafetechMaterializada } from "./carteira-materializada";
 import { cookies } from "next/headers";
 import { validarToken } from "@/lib/auth";
 import { carregarCarteira2027, type ClienteCarteira } from "@/lib/carteira-2027-data";
 
-const NOME = "SAFETECH_CODIGOS_PRIVADOS.json";
-const TOTAL_ESPERADO = 11512;
+// Lista privada passa a vir da materializacao validada.
+// A integridade de 11.512 codigos e validada no modulo server-only.
 export const COOKIE_SAFETECH = "kidy_carteira_visao";
 const codigo = (v: unknown) => String(v ?? "").trim().replace(/\.0+$/, "");
 export function adminSafetech(u: Record<string, unknown> | null | undefined): boolean {
   return String(u?.usuario ?? "").trim().toLowerCase() === "admin" &&
     ["ADMIN", "ADMINISTRADOR"].includes(String(u?.perfil ?? "").trim().toUpperCase());
 }
-let cache: { ids: ReadonlySet<string>; expira: number } | undefined;
-let pendente: Promise<ReadonlySet<string>> | undefined;
 async function lerListaPrivada(): Promise<ReadonlySet<string>> {
-  if (cache && cache.expira > Date.now()) return cache.ids;
-  if (!pendente) pendente = (async () => {
-    let bytes: Buffer;
-    const local = process.env.KIDY_SAFETECH_FILE || (process.platform === "win32" ? "I:\\Meu Drive\\DADOS_SALES_INT\\SAFETECH_CODIGOS_PRIVADOS.json" : "");
-    if (local) {
-      bytes = await fs.readFile(/* turbopackIgnore: true */ local);
-    } else {
-      // Somente API autenticada do Drive. Nunca buscar esta lista no GitHub.
-      const drive = require("./google-drive-data.cjs");
-      const resposta = await drive.chamarAPI("listar");
-      if (!Array.isArray(resposta.arquivos)) throw new Error("Catalogo SAFETECH indisponivel");
-      const achados = resposta.arquivos.filter((a: { nome?: string; caminho?: string }) => a.nome === NOME && a.caminho === NOME);
-      if (achados.length !== 1) throw new Error("Arquivo privado SAFETECH nao localizado ou ambiguo");
-      bytes = await drive.baixarArquivo(achados[0]);
-    }
-    const raw: unknown = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, ""));
-    if (!Array.isArray(raw)) throw new Error("Lista SAFETECH invalida");
-    const valores = raw.map(codigo);
-    const ids = new Set(valores);
-    if (valores.length !== TOTAL_ESPERADO || ids.size !== TOTAL_ESPERADO || valores.some(x => !/^\d+$/.test(x))) throw new Error("Integridade SAFETECH invalida");
-    cache = { ids, expira: Date.now() + 5 * 60 * 1000 };
-    return ids;
-  })().finally(() => { pendente = undefined; });
-  return pendente;
+  return lerListaSafetechMaterializada();
 }
 export async function escopoSafetech(): Promise<ReadonlySet<string> | null> {
   const store = await cookies();

@@ -40,7 +40,7 @@ export async function carregarCarteiraEspelho360(): Promise<CarteiraEspelho360[]
   const inicio = performance.now();
   const { data: lote, error: erroLote } = await supabase
     .from("kidy_360_carteira_espelho_lotes")
-    .select("lote_id,criado_em,status,total_registros,arquivo_sha256")
+    .select("lote_id,criado_em,status,total_registros,arquivo_sha256,observacao")
     .eq("status", "VALIDADO")
     .order("criado_em", { ascending: false })
     .limit(1)
@@ -57,7 +57,42 @@ export async function carregarCarteiraEspelho360(): Promise<CarteiraEspelho360[]
     throw new Error("Lote sem SHA256 de origem valido");
   }
   const criadoEm = Date.parse(String(lote.criado_em ?? ""));
-  const idadeMs = Date.now() - criadoEm;
+
+  const observacao = String(lote.observacao ?? "");
+
+  const verificacao = observacao.match(
+    /^Validacao integral: SHA256 da origem, contagem, chaves e todos os campos\. VERIFICADO_EM=(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)$/
+  );
+
+  const verificadoEm = verificacao
+    ? Date.parse(verificacao[1])
+    : NaN;
+
+  if (
+    Number.isFinite(verificadoEm) &&
+    (
+      verificadoEm < criadoEm ||
+      verificadoEm > Date.now() + 5 * 60_000
+    )
+  ) {
+    throw new Error("Data de verificacao inconsistente.");
+  }
+
+  const referenciaEm = Number.isFinite(verificadoEm)
+    ? Math.max(criadoEm, verificadoEm)
+    : criadoEm;
+
+  const idadeMs = Date.now() - referenciaEm;
+
+  console.log(
+    "[ESPELHO360] Criado em:", lote.criado_em,
+    "| Ultima verificacao:",
+    Number.isFinite(verificadoEm)
+      ? new Date(verificadoEm).toISOString()
+      : "Nao informada",
+    "| Idade:", Math.round(idadeMs / 3600000 * 100) / 100,
+    "horas"
+  );
   if (!Number.isFinite(criadoEm) || idadeMs < -5 * 60_000 || idadeMs > MAX_IDADE_HORAS * 3600_000) {
     throw new Error("Espelho desatualizado ou sem data confiavel; usar Drive. Lote: " + lote.lote_id);
   }

@@ -1,3 +1,5 @@
+import { carregarDiag360Materializado } from "./diag360-materializado";
+import { carregarFinanceiroEspelho360 } from "./financeiro-espelho-360";
 import { carregarCarteiraEspelho360 } from "./carteira-espelho-360";
 import { listarClientesExcluidos } from "./clientes-excluidos";
 import fs from "fs";
@@ -1387,6 +1389,29 @@ function registrarMemoria(etapa: string): void {
 // Bases comerciais leves para a Visao 360.
 // Nao realiza leitura de Parquets.
 export async function carregarBasesLeves360() {
+
+  if (process.env.KIDY_DIAG360_MATERIALIZADO === "1") {
+
+    try {
+
+      const [bases, mapaRepresentantes] = await Promise.all([
+        carregarDiag360Materializado(),
+        carregarMapaRepresentantes()
+      ]);
+
+      return {
+        ...bases,
+        mapaRepresentantes
+      };
+
+    } catch (e) {
+
+      console.error(
+        "[DIAG360 MATERIALIZADO] Fallback oficial:", e
+      );
+
+    }
+  }
   const inicioTotal = performance.now();
   const origem = (process.env.KIDY_DATA_SOURCE || "github").toLowerCase();
 
@@ -1420,7 +1445,20 @@ export async function carregarBasesLeves360() {
         return carregarCarteiraBase();
       }
     }),
-    medir("Financeiro", carregarFinanceiro),
+    medir("Financeiro", async () => {
+      if (process.env.KIDY_FINANCEIRO_ESPELHO !== "1") {
+        return carregarFinanceiro();
+      }
+
+      try {
+        return await carregarFinanceiroEspelho360();
+      } catch (e) {
+        console.error(
+          "[FINANCEIRO360] Fallback para origem oficial:", e
+        );
+        return carregarFinanceiro();
+      }
+    }),
     medir("Produtos", carregarProdutosAutorizados),
     medir("Referencias", carregarNomesReferencias),
     medir("Representantes", carregarMapaRepresentantes)

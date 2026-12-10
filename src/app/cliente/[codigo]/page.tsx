@@ -83,6 +83,19 @@ export default async function ClientePage({ params }: Props) {
   // ============================================================
 
   const inicioDados = performance.now();
+
+  // Uma unica leitura V5 por requisicao.
+  // Nao compartilha dados entre sessoes.
+  let promessaCarteira360:
+    ReturnType<typeof carregarCarteira2027> | undefined;
+
+  const obterCarteira360 = () => {
+    if (!promessaCarteira360) {
+      promessaCarteira360 = carregarCarteira2027();
+    }
+
+    return promessaCarteira360;
+  };
   const codigoLimpo = cleanCode(codigo);
   if (!(await clienteSafetechPermitido(codigoLimpo))) notFound();
 
@@ -90,7 +103,7 @@ export default async function ClientePage({ params }: Props) {
   if (!acessoGlobal(usuario)) {
     const perfil = String(usuario.perfil ?? "").toUpperCase();
 
-    const cadastroBase = await carregarCarteira2027();
+    const cadastroBase = await obterCarteira360();
     const cadastro = cadastroBase.clientes.find(
       c => cleanCode(String(c.codigoCliente)) === codigoLimpo
     );
@@ -179,7 +192,7 @@ export default async function ClientePage({ params }: Props) {
   // Somente clientes existentes na Carteira 2027.
   // A verificacao de permissao anterior permanece intacta.
   const cadastroSnapshot360 = !clienteComercial360
-    ? (await carregarCarteira2027()).clientes.find(
+    ? (await obterCarteira360()).clientes.find(
         c => cleanCode(c.codigoCliente) === codigoLimpo
       )
     : undefined;
@@ -466,7 +479,21 @@ const janelaComercial = await calcularJanelaCompraFaturamento(
     carteira.map((c) => [cleanCode(c.codigo), c])
   );
 
-  const perfisHistoricos = await buscarPerfis360();
+  const inicioPerfisCarteira = performance.now();
+
+  const [perfisHistoricos, carteiraComparacao2027] =
+    await Promise.all([
+      buscarPerfis360(),
+      obterCarteira360()
+    ]);
+
+  console.log(
+    "[DIAG360 PERFIS E CARTEIRA]",
+    perfisHistoricos.length,
+    "perfis em",
+    Math.round(performance.now() - inicioPerfisCarteira),
+    "ms"
+  );
 
   function proximidadeLog(a: number, b: number) {
     if (a <= 0 && b <= 0) return 1;
@@ -478,7 +505,7 @@ const janelaComercial = await calcularJanelaCompraFaturamento(
   // Prioridade da sugestão: carteira ATIVA do representante;
   // quando não houver amostra suficiente, carteira ATIVA da regional.
   // Nunca completar a amostra com clientes de outras regionais.
-  const carteiraComparacao2027 = await carregarCarteira2027();
+
   const representantesCliente = new Set(
     (carteiraComparacao2027.clientes.find(c => cleanCode(c.codigoCliente) === codigoLimpo)
       ?.representanteAtual ?? []).map(r => cleanCode(r.codigo))
@@ -563,8 +590,18 @@ const janelaComercial = await calcularJanelaCompraFaturamento(
     .slice(0, 40);
 
   // Consulta agrupada dos clientes semelhantes.
+  const inicioVendasSimilares = performance.now();
+
   const mapaVendasSemelhantes = await buscarVendasClientes360(
     candidatosComparacao.map((c) => c.codigo)
+  );
+
+  console.log(
+    "[DIAG360 VENDAS SEMELHANTES]",
+    candidatosComparacao.length,
+    "clientes em",
+    Math.round(performance.now() - inicioVendasSimilares),
+    "ms"
   );
 
   for (const candidato of candidatosComparacao) {
@@ -1431,7 +1468,7 @@ const janelaComercial = await calcularJanelaCompraFaturamento(
 
   /* RECEITA E SUBCLASSIFICACOES 2027 */
   // Mesma carteira usada no painel da Receita. Nao altera os indicadores existentes.
-  const carteira2027 = await carregarCarteira2027();
+  const carteira2027 = await obterCarteira360();
   const cadastro2027 = carteira2027.clientes.find(
     (c) => cleanCode(c.codigoCliente) === codigoLimpo
   );

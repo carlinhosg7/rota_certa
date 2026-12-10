@@ -67,19 +67,27 @@ async function main() {
     throw new Error("Snapshot ativo nao localizado.");
   }
 
+  if (versoes.some(a =>
+    !Number.isFinite(Date.parse(a.created_at ?? ""))
+  )) {
+    throw new Error(
+      "Data de criacao invalida; retencao cancelada."
+    );
+  }
+
   const anteriores = versoes
     .filter(a =>
       `${PASTA}/${a.name}` !== ativo.arquivo
     )
     .sort((a, b) =>
-      Date.parse(b.created_at) -
-      Date.parse(a.created_at)
+      Date.parse(b.created_at ?? "") -
+      Date.parse(a.created_at ?? "")
     );
 
   const excluir = anteriores.slice(3)
     .filter(a => {
       const idade = Date.now() -
-        Date.parse(a.created_at);
+        Date.parse(a.created_at ?? "");
 
       return Number.isFinite(idade) &&
         idade > 2 * 3600000;
